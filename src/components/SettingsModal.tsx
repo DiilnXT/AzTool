@@ -18,6 +18,7 @@ import {
   Sun,
   Moon,
   Palette,
+  Crown,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -37,6 +38,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     saveUserGeminiModel,
     updateSystemConfig,
     isSuperAdmin,
+    isPro,
   } = useAuth();
   const toast = useToast();
 
@@ -184,9 +186,20 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-xs font-semibold text-neutral-900 dark:text-white focus:ring-2 focus:ring-[#7d2ae8] outline-hidden shadow-xs transition"
             />
             {user?.email && (
-              <p className="text-[11px] text-neutral-400">
-                Tài khoản đang đăng nhập: <span className="font-medium text-neutral-600 dark:text-neutral-300">{user.email}</span>
-              </p>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
+                <span>
+                  Tài khoản đang đăng nhập:{' '}
+                  <span className="font-medium text-neutral-600 dark:text-neutral-300">
+                    {user.email}
+                  </span>
+                </span>
+                {isPro && !isSuperAdmin && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-white shadow-xs">
+                    <Crown className="w-2.5 h-2.5" />
+                    VIP ∞
+                  </span>
+                )}
+              </div>
             )}
           </div>
 

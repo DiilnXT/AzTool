@@ -38,7 +38,7 @@ interface SkillHubGridProps {
 }
 
 export function SkillHubGrid({ onSelectSkill, onOpenCommandPalette }: SkillHubGridProps) {
-  const { user, isSuperAdmin, hasTabAccess } = useAuth();
+  const { user, isSuperAdmin, isPro, hasTabAccess } = useAuth();
   const [filter, setFilter] = useState<'all' | 'exam' | 'academic' | 'utility'>('all');
 
   const canUseAudit = hasTabAccess('ai-audit');
@@ -144,9 +144,17 @@ export function SkillHubGrid({ onSelectSkill, onOpenCommandPalette }: SkillHubGr
       {/* Compact, Clean Header + Filter Bar */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2 border-b border-neutral-200/80 dark:border-neutral-800/80">
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-950/60 border border-purple-200/70 dark:border-purple-800/60 text-[10px] font-extrabold text-[#7d2ae8] dark:text-purple-300">
-            <Sparkles className="w-3 h-3" />
-            <span>KHÔNG GIAN LÀM VIỆC AZTOOL</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-950/60 border border-purple-200/70 dark:border-purple-800/60 text-[10px] font-extrabold text-[#7d2ae8] dark:text-purple-300">
+              <Sparkles className="w-3 h-3" />
+              <span>KHÔNG GIAN LÀM VIỆC AZTOOL</span>
+            </div>
+            {isPro && !isSuperAdmin && (
+              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-white text-[10px] font-black shadow-sm shadow-amber-500/20">
+                <Crown className="w-3 h-3" />
+                <span>TÀI KHOẢN VIP ∞ • KHÔNG GIỚI HẠN</span>
+              </div>
+            )}
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-neutral-900 dark:text-white tracking-tight">
             Chào {user?.displayName || 'Thầy/Cô'}, hôm nay mình xử lý gì?

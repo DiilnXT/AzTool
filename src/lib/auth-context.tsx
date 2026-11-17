@@ -858,9 +858,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const latestDailyCount =
           currentDaily?.date === currentDayKey ? currentDaily.count : 0;
 
+        const expectedRole: UserProfile['role'] = isSuper
+          ? 'super_admin'
+          : latestPermForCurrent.unlimitedDailyQuota
+          ? 'pro'
+          : 'free';
+
         const prevPerm = currentLoggedUser.permissions;
         const hasChanged =
           !prevPerm ||
+          currentLoggedUser.role !== expectedRole ||
           Boolean(prevPerm.canAudit) !== Boolean(latestPermForCurrent.canAudit) ||
           Boolean(prevPerm.canStandardize) !== Boolean(latestPermForCurrent.canStandardize) ||
           Boolean(prevPerm.canMix) !== Boolean(latestPermForCurrent.canMix) ||
@@ -876,7 +883,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const updatedSelf: UserProfile = {
             ...currentLoggedUser,
             email: normCurrent,
-            role: isSuper ? 'super_admin' : currentLoggedUser.role,
+            role: expectedRole,
             permissions: latestPermForCurrent,
             isBlocked: isSuper ? false : Boolean(latestPermForCurrent.isBlocked),
             unlimitedDailyQuota: isSuper ? true : Boolean(latestPermForCurrent.unlimitedDailyQuota),
@@ -1213,11 +1220,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const existingUser = dedupUsersMap.get(norm);
+    const resolvedRole: UserProfile['role'] = isSuper
+      ? 'super_admin'
+      : cleanPerms.unlimitedDailyQuota
+      ? 'pro'
+      : 'free';
+
     if (existingUser) {
       dedupUsersMap.set(norm, {
         ...existingUser,
         email: norm,
         displayName: displayName?.trim() || existingUser.displayName,
+        role: resolvedRole,
         permissions: cleanPerms,
         isBlocked: cleanPerms.isBlocked,
         unlimitedDailyQuota: cleanPerms.unlimitedDailyQuota,
@@ -1229,7 +1243,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: norm,
         displayName: displayName?.trim() || norm.split('@')[0],
         photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${norm}`,
-        role: isSuper ? 'super_admin' : 'free',
+        role: resolvedRole,
         permissions: cleanPerms,
         isBlocked: cleanPerms.isBlocked,
         unlimitedDailyQuota: cleanPerms.unlimitedDailyQuota,
@@ -1249,6 +1263,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const updatedSelf = {
         ...user,
         email: norm,
+        role: resolvedRole,
         permissions: cleanPerms,
         isBlocked: cleanPerms.isBlocked,
         unlimitedDailyQuota: cleanPerms.unlimitedDailyQuota,
@@ -1356,10 +1371,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     for (const u of allUsers) {
       if (!u?.email) continue;
       const uNorm = u.email.trim().toLowerCase();
+      const isSuper = uNorm === SUPER_ADMIN_EMAIL.toLowerCase();
       const pRef = cleanedPerms[uNorm] || u.permissions;
       dedupUsersMap.set(uNorm, {
         ...u,
         email: uNorm,
+        role: isSuper ? 'super_admin' : pRef?.unlimitedDailyQuota ? 'pro' : 'free',
         permissions: pRef,
         isBlocked: Boolean(pRef?.isBlocked),
         unlimitedDailyQuota: Boolean(pRef?.unlimitedDailyQuota),
@@ -1371,11 +1388,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const existing = dedupUsersMap.get(norm);
       const customName = displayNames?.[norm]?.trim();
       const pRef = cleanedPerms[norm];
+      const nextRole: UserProfile['role'] = isSuper
+        ? 'super_admin'
+        : pRef?.unlimitedDailyQuota
+        ? 'pro'
+        : 'free';
       if (existing) {
         dedupUsersMap.set(norm, {
           ...existing,
           email: norm,
           displayName: customName || existing.displayName,
+          role: nextRole,
           permissions: pRef,
           isBlocked: Boolean(pRef?.isBlocked),
           unlimitedDailyQuota: Boolean(pRef?.unlimitedDailyQuota),
@@ -1387,7 +1410,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: norm,
           displayName: customName || norm.split('@')[0],
           photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${norm}`,
-          role: isSuper ? 'super_admin' : 'free',
+          role: nextRole,
           permissions: pRef,
           isBlocked: Boolean(pRef?.isBlocked),
           unlimitedDailyQuota: Boolean(pRef?.unlimitedDailyQuota),
@@ -1405,10 +1428,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (user && cleanedPerms[user.email.trim().toLowerCase()]) {
       const normSelf = user.email.trim().toLowerCase();
+      const isSuperSelf = normSelf === SUPER_ADMIN_EMAIL.toLowerCase();
       const pRef = cleanedPerms[normSelf];
-      const updatedSelf = {
+      const updatedSelf: UserProfile = {
         ...user,
         email: normSelf,
+        role: isSuperSelf ? 'super_admin' : pRef?.unlimitedDailyQuota ? 'pro' : 'free',
         permissions: pRef,
         isBlocked: Boolean(pRef?.isBlocked),
         unlimitedDailyQuota: Boolean(pRef?.unlimitedDailyQuota),
@@ -2108,7 +2133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const isAdmin = isSuperAdmin;
-  const isPro = isSuperAdmin || user?.role === 'pro';
+  const isPro = isSuperAdmin || user?.role === 'pro' || isUnlimitedQuota;
 
   return (
     <AuthContext.Provider

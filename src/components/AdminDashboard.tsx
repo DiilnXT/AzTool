@@ -340,6 +340,26 @@ export function AdminDashboard() {
     );
   };
 
+  const handleToggleVip = async (email: string, nextUnlimited: boolean) => {
+    const norm = email.trim().toLowerCase();
+    if (!norm || norm === SUPER_ADMIN_EMAIL.toLowerCase()) return;
+
+    // Keep draftPermissionsMap synchronized so saving permissions never overwrites VIP status
+    setDraftPermissionsMap(prev => {
+      if (!prev[norm]) return prev;
+      return {
+        ...prev,
+        [norm]: {
+          ...prev[norm],
+          unlimitedDailyQuota: nextUnlimited,
+          updatedAt: Date.now(),
+        },
+      };
+    });
+
+    await toggleUnlimitedQuota(norm, nextUnlimited);
+  };
+
   const handleSaveTeacherPerms = async (email: string, displayName?: string) => {
     const norm = email.trim().toLowerCase();
     if (!norm || norm === SUPER_ADMIN_EMAIL.toLowerCase()) return;
@@ -348,12 +368,19 @@ export function AdminDashboard() {
     try {
       const existingUser = combinedTeachers.find(u => u.email.toLowerCase() === norm);
       const current = getEffectiveTeacherPerms(norm, existingUser?.permissions);
+      const latestSaved = permissionsMap[norm];
       const finalPerms: TabPermissions = {
         canAudit: Boolean(current.canAudit),
         canStandardize: Boolean(current.canStandardize),
         canMix: Boolean(current.canMix),
         canPdfStudio: Boolean(current.canPdfStudio),
         canThesisAudit: Boolean(current.canThesisAudit),
+        isBlocked: Boolean(latestSaved?.isBlocked ?? current.isBlocked ?? existingUser?.isBlocked),
+        unlimitedDailyQuota: Boolean(
+          latestSaved?.unlimitedDailyQuota ??
+            current.unlimitedDailyQuota ??
+            existingUser?.unlimitedDailyQuota
+        ),
         updatedAt: Date.now(),
       };
 
@@ -390,7 +417,17 @@ export function AdminDashboard() {
       for (const u of combinedTeachers) {
         const norm = u.email.trim().toLowerCase();
         if (norm === SUPER_ADMIN_EMAIL.toLowerCase()) continue;
-        bulkMap[norm] = getEffectiveTeacherPerms(norm, u.permissions);
+        const effective = getEffectiveTeacherPerms(norm, u.permissions);
+        const latestSaved = permissionsMap[norm];
+        bulkMap[norm] = {
+          ...effective,
+          isBlocked: Boolean(latestSaved?.isBlocked ?? effective.isBlocked ?? u.isBlocked),
+          unlimitedDailyQuota: Boolean(
+            latestSaved?.unlimitedDailyQuota ??
+              effective.unlimitedDailyQuota ??
+              u.unlimitedDailyQuota
+          ),
+        };
         displayNames[norm] = u.displayName;
         nowSaved[norm] = Date.now();
       }
@@ -414,12 +451,18 @@ export function AdminDashboard() {
     const norm = email.trim().toLowerCase();
     setSavingEmail(norm);
     try {
+      const existingUser = combinedTeachers.find(u => u.email.toLowerCase() === norm);
+      const latestSaved = permissionsMap[norm] || existingUser?.permissions;
       const allOpen: TabPermissions = {
         canAudit: true,
         canStandardize: true,
         canMix: true,
         canPdfStudio: true,
         canThesisAudit: true,
+        isBlocked: false,
+        unlimitedDailyQuota: Boolean(
+          latestSaved?.unlimitedDailyQuota ?? existingUser?.unlimitedDailyQuota
+        ),
         updatedAt: Date.now(),
       };
       await updateUserPermissions(norm, allOpen, displayName);
@@ -445,12 +488,18 @@ export function AdminDashboard() {
     const norm = email.trim().toLowerCase();
     setSavingEmail(norm);
     try {
+      const existingUser = combinedTeachers.find(u => u.email.toLowerCase() === norm);
+      const latestSaved = permissionsMap[norm] || existingUser?.permissions;
       const allLocked: TabPermissions = {
         canAudit: false,
         canStandardize: false,
         canMix: false,
         canPdfStudio: false,
         canThesisAudit: false,
+        isBlocked: Boolean(latestSaved?.isBlocked ?? existingUser?.isBlocked),
+        unlimitedDailyQuota: Boolean(
+          latestSaved?.unlimitedDailyQuota ?? existingUser?.unlimitedDailyQuota
+        ),
         updatedAt: Date.now(),
       };
       await updateUserPermissions(norm, allLocked, displayName);
@@ -479,12 +528,18 @@ export function AdminDashboard() {
     const name = addTeacherName.trim() || email.split('@')[0];
     setSavingEmail(email);
     try {
+      const existingUser = combinedTeachers.find(u => u.email.toLowerCase() === email);
+      const latestSaved = permissionsMap[email] || existingUser?.permissions;
       const newPerms: TabPermissions = {
         canAudit: addPermAudit,
         canStandardize: addPermStandardize,
         canMix: addPermMix,
         canPdfStudio: addPermPdfStudio,
         canThesisAudit: addPermThesisAudit,
+        isBlocked: Boolean(latestSaved?.isBlocked ?? existingUser?.isBlocked),
+        unlimitedDailyQuota: Boolean(
+          latestSaved?.unlimitedDailyQuota ?? existingUser?.unlimitedDailyQuota
+        ),
         updatedAt: Date.now(),
       };
 
@@ -1348,17 +1403,37 @@ export function AdminDashboard() {
                       >
                         <td className="py-4 px-4">
                           <div className="flex items-start gap-3">
-                            <img
-                              src={
-                                u.photoURL ||
-                                `https://api.dicebear.com/7.x/initials/svg?seed=${u.email}`
-                              }
-                              alt=""
-                              className="w-10 h-10 rounded-2xl border border-neutral-200 dark:border-neutral-700 shrink-0 shadow-2xs mt-0.5"
-                            />
+                            <div className="relative shrink-0 mt-0.5">
+                              <img
+                                src={
+                                  u.photoURL ||
+                                  `https://api.dicebear.com/7.x/initials/svg?seed=${u.email}`
+                                }
+                                alt=""
+                                className={`w-10 h-10 rounded-2xl border shadow-2xs object-cover ${
+                                  isRowUnlimited && !isSuper
+                                    ? 'border-amber-400 ring-2 ring-amber-400/60'
+                                    : 'border-neutral-200 dark:border-neutral-700'
+                                }`}
+                              />
+                              {isRowUnlimited && !isSuper && (
+                                <span
+                                  title="Tài khoản VIP"
+                                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-sm border border-white dark:border-neutral-900"
+                                >
+                                  <Crown className="w-2.5 h-2.5" />
+                                </span>
+                              )}
+                            </div>
                             <div className="space-y-1">
                               <div className="font-black text-xs sm:text-sm text-neutral-900 dark:text-white flex flex-wrap items-center gap-1.5">
                                 <span>{u.displayName}</span>
+                                {!isSuper && isRowUnlimited && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-white shadow-xs">
+                                    <Crown className="w-2.5 h-2.5" />
+                                    VIP
+                                  </span>
+                                )}
                                 {isSuper ? (
                                   <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-500 text-white">
                                     ADMIN TỐI THƯỢNG
@@ -1413,7 +1488,7 @@ export function AdminDashboard() {
                                   <button
                                     type="button"
                                     onClick={async () => {
-                                      await toggleUnlimitedQuota(normEmail, !isRowUnlimited);
+                                      await handleToggleVip(normEmail, !isRowUnlimited);
                                       toast.success(
                                         !isRowUnlimited
                                           ? 'Đã bật VIP Không Giới Hạn Lượt Ngày (∞)!'
@@ -2487,7 +2562,7 @@ export function AdminDashboard() {
                       <button
                         type="button"
                         onClick={async () => {
-                          await toggleUnlimitedQuota(targetNorm, !isTargetUnlimited);
+                          await handleToggleVip(targetNorm, !isTargetUnlimited);
                           toast.success(
                             !isTargetUnlimited
                               ? 'Đã cấp VIP Không Giới Hạn Lượt Ngày (∞)!'

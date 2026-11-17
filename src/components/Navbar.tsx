@@ -54,6 +54,7 @@ export function Navbar({
   const {
     user,
     isSuperAdmin,
+    isPro,
     theme,
     toggleTheme,
     dailyLimit,
@@ -166,57 +167,96 @@ export function Navbar({
           {/* User Account */}
           {user ? (
             <div className="flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 border-l border-neutral-200 dark:border-neutral-800">
-              {/* Live Daily Quota Pill (5 uses/day: 00h00 - 23h59) */}
-              {!isSuperAdmin && (
+              {/* Live Daily Quota Pill OR VIP Unlimited Badge */}
+              {!isSuperAdmin && isPro ? (
                 <button
                   type="button"
-                  onClick={() => openLimitModal('Kiểm tra hạn mức sử dụng trong ngày')}
-                  title="Giới hạn 5 lượt sử dụng miễn phí / ngày (Tính từ 00h00 đến 23h59)"
-                  className={`flex items-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border text-[10px] sm:text-[11px] font-black transition canva-tap ${
-                    isDailyLimitReached
-                      ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-300 animate-pulse'
-                      : dailyRemaining <= 1
-                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
-                      : 'bg-purple-50 dark:bg-purple-950/50 border-purple-200 dark:border-purple-800 text-[#7d2ae8] dark:text-purple-300'
-                  }`}
+                  onClick={() => openLimitModal('Thông tin tài khoản VIP Không Giới Hạn')}
+                  title="Tài khoản VIP: Sử dụng không giới hạn lượt mỗi ngày"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-white text-[10px] sm:text-[11px] font-black shadow-sm shadow-amber-500/25 transition spell-spring cursor-pointer"
                 >
-                  {isDailyLimitReached ? (
-                    <>
-                      <AlertTriangle className="w-3 h-3 text-rose-500 shrink-0" />
-                      <span className="sm:hidden">{dailyUsed}/{dailyLimit}</span>
-                      <span className="hidden sm:inline">Hết limit: {dailyUsed}/{dailyLimit}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="w-3 h-3 text-amber-500 shrink-0" />
-                      <span>
-                        <span className="hidden sm:inline">Hôm nay: </span>{dailyUsed}/{dailyLimit}<span className="hidden sm:inline"> lượt</span>
-                      </span>
-                    </>
-                  )}
+                  <Crown className="w-3 h-3 shrink-0" />
+                  <span>VIP ∞</span>
                 </button>
+              ) : (
+                !isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => openLimitModal('Kiểm tra hạn mức sử dụng trong ngày')}
+                    title="Giới hạn 5 lượt sử dụng miễn phí / ngày (Tính từ 00h00 đến 23h59)"
+                    className={`flex items-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border text-[10px] sm:text-[11px] font-black transition canva-tap ${
+                      isDailyLimitReached
+                        ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-300 animate-pulse'
+                        : dailyRemaining <= 1
+                        ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
+                        : 'bg-purple-50 dark:bg-purple-950/50 border-purple-200 dark:border-purple-800 text-[#7d2ae8] dark:text-purple-300'
+                    }`}
+                  >
+                    {isDailyLimitReached ? (
+                      <>
+                        <AlertTriangle className="w-3 h-3 text-rose-500 shrink-0" />
+                        <span className="sm:hidden">{dailyUsed}/{dailyLimit}</span>
+                        <span className="hidden sm:inline">Hết limit: {dailyUsed}/{dailyLimit}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Zap className="w-3 h-3 text-amber-500 shrink-0" />
+                        <span>
+                          <span className="hidden sm:inline">Hôm nay: </span>{dailyUsed}/{dailyLimit}<span className="hidden sm:inline"> lượt</span>
+                        </span>
+                      </>
+                    )}
+                  </button>
+                )
               )}
 
               <button
                 onClick={() => (isSuperAdmin ? setActiveTab('admin') : openSettings())}
-                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-2xl bg-neutral-100/80 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 hover:border-[#7d2ae8]/50 transition canva-tap text-left"
+                className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-2xl border transition canva-tap text-left ${
+                  isPro && !isSuperAdmin
+                    ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-300/80 dark:border-amber-700/60 hover:border-amber-400'
+                    : 'bg-neutral-100/80 dark:bg-neutral-900 border-neutral-200/80 dark:border-neutral-800 hover:border-[#7d2ae8]/50'
+                }`}
               >
-                <img
-                  src={
-                    user.photoURL ||
-                    `https://api.dicebear.com/7.x/initials/svg?seed=${user.email}`
-                  }
-                  alt={user.displayName}
-                  className="w-7 h-7 rounded-xl border border-purple-300 dark:border-purple-700 object-cover"
-                />
+                <div className="relative shrink-0">
+                  <img
+                    src={
+                      user.photoURL ||
+                      `https://api.dicebear.com/7.x/initials/svg?seed=${user.email}`
+                    }
+                    alt={user.displayName}
+                    className={`w-7 h-7 rounded-xl border object-cover ${
+                      isPro && !isSuperAdmin
+                        ? 'border-amber-400 ring-2 ring-amber-400/50'
+                        : 'border-purple-300 dark:border-purple-700'
+                    }`}
+                  />
+                  {isPro && !isSuperAdmin && (
+                    <span
+                      title="Tài khoản VIP"
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-xs border border-white dark:border-neutral-900"
+                    >
+                      <Crown className="w-2.5 h-2.5" />
+                    </span>
+                  )}
+                </div>
                 <div className="hidden sm:block">
-                  <div className="text-xs font-black text-neutral-900 dark:text-white leading-tight max-w-[130px] truncate">
-                    {user.displayName}
+                  <div className="text-xs font-black text-neutral-900 dark:text-white leading-tight flex items-center gap-1.5">
+                    <span className="max-w-[120px] truncate">{user.displayName}</span>
+                    {isPro && !isSuperAdmin && (
+                      <span className="px-1.5 py-0.2 rounded-md text-[9px] font-black bg-gradient-to-r from-amber-400 to-orange-500 text-white">
+                        VIP
+                      </span>
+                    )}
                   </div>
                   <div className="text-[10px] font-bold flex items-center gap-1 mt-0.5">
                     {isSuperAdmin ? (
                       <span className="text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
                         <Crown className="w-2.5 h-2.5" /> ADMIN TỐI THƯỢNG
+                      </span>
+                    ) : isPro ? (
+                      <span className="text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
+                        <Crown className="w-2.5 h-2.5" /> TÀI KHOẢN VIP ∞
                       </span>
                     ) : isDailyLimitReached ? (
                       <span className="text-rose-600 dark:text-rose-400 flex items-center gap-0.5">
