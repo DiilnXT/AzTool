@@ -19,6 +19,7 @@ import {
   Moon,
   Palette,
   Crown,
+  LogOut,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -39,6 +40,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     updateSystemConfig,
     isSuperAdmin,
     isPro,
+    logout,
   } = useAuth();
   const toast = useToast();
 
@@ -354,22 +356,40 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-neutral-100 dark:border-neutral-800">
-          <button
-            type="button"
-            onClick={onClose}
-            className="canva-btn-secondary px-4 py-2 rounded-xl text-xs font-semibold transition canva-tap"
-          >
-            Đóng
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="canva-btn-primary px-5 py-2 rounded-xl text-xs font-bold shadow-sm transition canva-tap flex items-center gap-1.5"
-          >
-            <Check className="w-3.5 h-3.5" />
-            <span>Lưu Thay Đổi</span>
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-neutral-100 dark:border-neutral-800">
+          {user ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                logout();
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold transition canva-tap cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Đăng xuất</span>
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-2 ml-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="canva-btn-secondary px-4 py-2 rounded-xl text-xs font-semibold transition canva-tap"
+            >
+              Đóng
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="canva-btn-primary px-5 py-2 rounded-xl text-xs font-bold shadow-sm transition canva-tap flex items-center gap-1.5"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Lưu Thay Đổi</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>,

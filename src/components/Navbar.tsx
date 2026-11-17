@@ -272,12 +272,14 @@ export function Navbar({
               </button>
 
               <button
+                type="button"
                 onClick={logout}
                 aria-label="Đăng xuất"
                 title="Đăng xuất tài khoản"
-                className="p-2 rounded-xl text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition canva-tap"
+                className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border border-rose-200/80 dark:border-rose-900/50 bg-rose-50/70 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold transition spell-spring shrink-0 cursor-pointer"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden md:inline">Đăng xuất</span>
               </button>
             </div>
           ) : (

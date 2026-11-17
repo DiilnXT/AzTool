@@ -18,6 +18,7 @@ import {
   ArrowRight,
   X,
   Command,
+  LogOut,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { TopWorkspaceTab } from '@/components/Navbar';
@@ -50,7 +51,7 @@ export function CommandPalette({
   openSettings,
   onOpenLanding,
 }: CommandPaletteProps) {
-  const { isSuperAdmin, theme, toggleTheme } = useAuth();
+  const { user, isSuperAdmin, theme, toggleTheme, logout } = useAuth();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -177,6 +178,19 @@ export function CommandPalette({
             icon: Home,
             iconBg: 'from-emerald-500 to-teal-600',
             action: () => onOpenLanding(),
+          },
+        ]
+      : []),
+    ...(user
+      ? [
+          {
+            id: 'logout',
+            label: 'Đăng xuất tài khoản',
+            desc: `Thoát phiên đăng nhập (${user.email})`,
+            group: 'HỆ THỐNG' as const,
+            icon: LogOut,
+            iconBg: 'from-rose-500 to-red-600',
+            action: () => logout(),
           },
         ]
       : []),

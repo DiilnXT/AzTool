@@ -45,6 +45,7 @@ import {
   Sliders,
   CheckSquare,
   HelpCircle,
+  LogOut,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -59,6 +60,7 @@ export function LandingPage({ onEnterWorkspace }: LandingPageProps) {
     toggleTheme,
     loginWithGoogle,
     loginWithRealGoogleOAuth,
+    logout,
   } = useAuth();
   const toast = useToast();
 
@@ -309,14 +311,29 @@ export function LandingPage({ onEnterWorkspace }: LandingPageProps) {
             </button>
 
             {user ? (
-              <button
-                type="button"
-                onClick={() => onEnterWorkspace()}
-                className="canva-btn-primary px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 sm:gap-2 shadow-lg canva-tap"
-              >
-                <span>Mở Workspace</span>
-                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </button>
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => onEnterWorkspace()}
+                  className="canva-btn-primary px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 sm:gap-2 shadow-lg canva-tap cursor-pointer"
+                >
+                  <span>Mở Workspace</span>
+                  <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    toast.info('Đã đăng xuất tài khoản', 'Bạn có thể đăng nhập lại bằng tài khoản Google khác.');
+                  }}
+                  title="Đăng xuất tài khoản"
+                  aria-label="Đăng xuất tài khoản"
+                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 hover:text-rose-200 text-xs font-bold transition canva-tap cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Đăng xuất</span>
+                </button>
+              </div>
             ) : (
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
