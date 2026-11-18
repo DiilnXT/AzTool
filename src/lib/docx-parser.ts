@@ -63,11 +63,21 @@ export async function parseDocxFile(file: File | ArrayBuffer): Promise<{
 
     const mergedQuestions = base.questions.map((q, idx) => {
       if (q.correctAnswer) return q;
-      const matchByNum =
-        secondary.questions.find(sq => sq.originalNumber === q.originalNumber && sq.correctAnswer) ||
-        secondary.questions[idx];
-      if (matchByNum?.correctAnswer) {
-        return { ...q, correctAnswer: matchByNum.correctAnswer };
+      const byOriginalNum =
+        q.originalNumber > 0
+          ? secondary.questions.find(
+              sq => sq.originalNumber === q.originalNumber && sq.correctAnswer
+            )
+          : undefined;
+      const bySameOrderIdx =
+        !byOriginalNum &&
+        secondary.questions.length === base.questions.length &&
+        secondary.questions[idx]?.originalNumber === q.originalNumber
+          ? secondary.questions[idx]
+          : undefined;
+      const match = byOriginalNum || bySameOrderIdx;
+      if (match?.correctAnswer) {
+        return { ...q, correctAnswer: match.correctAnswer };
       }
       return q;
     });
@@ -92,25 +102,54 @@ function escapeHtml(str: string): string {
     .replace(/>/g, '&gt;');
 }
 
-function isRunBold(rPrXml: string): boolean {
-  if (!rPrXml) return false;
-  if (/<w:b(?:\s+w:val="(?:0|false|off)")?\s*\/>/i.test(rPrXml)) {
-    if (/<w:b\s+w:val="(?:0|false|off)"/i.test(rPrXml)) return false;
+function hasExplicitBoldTag(rPrXml: string): boolean | null {
+  if (!rPrXml) return null;
+  if (/<w:b(?:\s+[^>]*)?\bw:val="(?:0|false|off)"/i.test(rPrXml)) {
+    return false;
   }
-  return /<w:b(?:\s+[^>]*w:val="(?:true|1|on)")?\s*\/>|<w:b\/>|<w:bCs(?:\s+[^>]*w:val="(?:true|1|on)")?\s*\/>|<w:bCs\/>/i.test(
-    rPrXml
-  );
+  if (
+    /<w:b(?:\s+[^>]*)?\bw:val="(?:true|1|on)"/i.test(rPrXml) ||
+    /<w:b(?:\s*\/|\s*>)/i.test(rPrXml) ||
+    /<w:rStyle\s+[^>]*w:val="(?:Strong|Bold)"/i.test(rPrXml)
+  ) {
+    return true;
+  }
+  return null;
 }
 
-function isRunUnderline(rPrXml: string): boolean {
-  if (!rPrXml) return false;
-  if (/<w:u\s+[^>]*w:val="(?:none|0|false|off)"/i.test(rPrXml)) return false;
-  return /<w:u(?:\s+[^>]*)?\/>|<w:u(?:\s+[^>]*)?>/i.test(rPrXml);
+function isRunBold(runRPr: string, pLevelRPr: string): boolean {
+  const runExplicit = hasExplicitBoldTag(runRPr);
+  if (runExplicit !== null) return runExplicit;
+  return hasExplicitBoldTag(pLevelRPr) === true;
+}
+
+function hasExplicitUnderlineTag(rPrXml: string): boolean | null {
+  if (!rPrXml) return null;
+  if (/<w:u\s+[^>]*\bw:val="(?:none|0|false|off)"/i.test(rPrXml)) {
+    return false;
+  }
+  if (/<w:u(?:\s+[^>]*)?(?:\/>|>)/i.test(rPrXml)) {
+    return true;
+  }
+  return null;
+}
+
+function isRunUnderline(runRPr: string, pLevelRPr: string): boolean {
+  const runExplicit = hasExplicitUnderlineTag(runRPr);
+  if (runExplicit !== null) return runExplicit;
+  return hasExplicitUnderlineTag(pLevelRPr) === true;
 }
 
 function isRunRedOrHighlighted(rPrXml: string): boolean {
   if (!rPrXml) return false;
   if (/<w:highlight\s+[^>]*w:val="(?!none)[^"]+"/i.test(rPrXml)) return true;
+  const shdMatch = rPrXml.match(/<w:shd\s+[^>]*w:fill="([^"]+)"/i);
+  if (shdMatch) {
+    const fill = shdMatch[1].toUpperCase();
+    if (fill && fill !== 'AUTO' && fill !== 'FFFFFF' && fill !== '000000' && fill !== 'CLEAR') {
+      return true;
+    }
+  }
   const colorMatch = rPrXml.match(/<w:color\s+[^>]*w:val="([^"]+)"/i);
   if (colorMatch) {
     const c = colorMatch[1].toUpperCase();
@@ -121,6 +160,11 @@ function isRunRedOrHighlighted(rPrXml: string): boolean {
       c === 'C00000' ||
       c === 'EE0000' ||
       c === 'CC0000' ||
+      c === 'D00000' ||
+      c === 'B00000' ||
+      c === '990000' ||
+      c === '800000' ||
+      c === 'DC2626' ||
       c === 'FF3300' ||
       c === 'E3242B'
     ) {
@@ -151,11 +195,11 @@ function convertParagraphXmlToHtml(pXml: string): string {
 
   for (const rXml of runs) {
     const rPrMatch = rXml.match(/<w:rPr>([\s\S]*?)<\/w:rPr>/);
-    const rPr = (pLevelRPr + ' ' + (rPrMatch ? rPrMatch[1] : '')).trim();
+    const runRPr = rPrMatch ? rPrMatch[1] : '';
 
-    const bold = isRunBold(rPr);
-    const underline = isRunUnderline(rPr);
-    const red = isRunRedOrHighlighted(rPr);
+    const bold = isRunBold(runRPr, pLevelRPr);
+    const underline = isRunUnderline(runRPr, pLevelRPr);
+    const red = isRunRedOrHighlighted(runRPr) || isRunRedOrHighlighted(pLevelRPr);
 
     // Extract text and tabs in order inside this run
     const tokenRegex = /<w:t(?:[^>]*)>([\s\S]*?)<\/w:t>|<w:tab\s*\/>|<w:br\s*\/>/g;

@@ -202,20 +202,28 @@ function updateAnswerSheetTableXml(
 ): string {
   const qMap = new Map<number, string>();
   questions.forEach((q, idx) => {
-    if (q.correctAnswer) {
-      qMap.set(idx + 1, q.correctAnswer);
+    const normalizedAns = String(q.correctAnswer || '').trim().toUpperCase();
+    if (normalizedAns === 'A' || normalizedAns === 'B' || normalizedAns === 'C' || normalizedAns === 'D') {
+      qMap.set(idx + 1, normalizedAns);
     }
   });
 
   const rows = tableXml.split('</w:tr>');
 
-  for (let rIdx = 0; rIdx < 15 && rIdx + 1 < rows.length; rIdx++) {
+  for (let rIdx = 0; rIdx + 1 < rows.length - 1; rIdx++) {
     const rowContent = rows[rIdx + 1];
     const cells = rowContent.split('</w:tc>');
+    const blocksCount = Math.floor((cells.length - 1) / 5);
 
-    if (cells.length >= 20) {
-      for (let b = 0; b < 4; b++) {
-        const qNum = (rIdx + 1) + b * 15;
+    if (blocksCount >= 1 && cells.length >= 6) {
+      for (let b = 0; b < blocksCount; b++) {
+        // Read the actual question number inside cells[b * 5] first so custom templates also map 100% accurately
+        const cellLabelText = (cells[b * 5].match(/<w:t[^>]*>([^<]*)<\/w:t>/g) || [])
+          .map(t => t.replace(/<[^>]+>/g, ''))
+          .join('')
+          .trim();
+        const parsedLabelNum = parseInt(cellLabelText.replace(/\D/g, ''), 10);
+        const qNum = parsedLabelNum > 0 ? parsedLabelNum : (rIdx + 1) + b * 15;
         const correctAns = qMap.get(qNum);
 
         const optIndices = [
@@ -225,19 +233,18 @@ function updateAnswerSheetTableXml(
           { opt: 'D', idx: b * 5 + 4 },
         ];
 
+        const pParaRegex = /<w:p\b[^>]*(?:\/>|>[\s\S]*?<\/w:p>)/;
         optIndices.forEach(({ opt, idx }) => {
+          if (!cells[idx]) return;
           const isCorrect = hasAnswers && correctAns === opt;
-          if (isCorrect) {
-            cells[idx] = cells[idx].replace(
-              /<w:p[\s>][\s\S]*?<\/w:p>/,
-              `<w:p><w:pPr><w:spacing w:line="276" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="26"/><w:color w:val="C00000"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="26"/><w:color w:val="C00000"/></w:rPr><w:t>X</w:t></w:r></w:p>`
-            );
+          const replacementParagraph = isCorrect
+            ? `<w:p><w:pPr><w:spacing w:line="276" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="26"/><w:color w:val="C00000"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="26"/><w:color w:val="C00000"/></w:rPr><w:t>X</w:t></w:r></w:p>`
+            : `<w:p><w:pPr><w:spacing w:line="276" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="26"/></w:rPr></w:pPr></w:p>`;
+
+          if (pParaRegex.test(cells[idx])) {
+            cells[idx] = cells[idx].replace(pParaRegex, replacementParagraph);
           } else {
-            // Clean empty cell for student
-            cells[idx] = cells[idx].replace(
-              /<w:p[\s>][\s\S]*?<\/w:p>/,
-              `<w:p><w:pPr><w:spacing w:line="276" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="26"/></w:rPr></w:pPr></w:p>`
-            );
+            cells[idx] = cells[idx] + replacementParagraph;
           }
         });
       }

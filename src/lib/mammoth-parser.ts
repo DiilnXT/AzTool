@@ -95,32 +95,61 @@ function extractAnswersFromHtmlTables(doc: Document, answerMap: Record<number, '
     const rows = table.querySelectorAll('tr');
     if (rows.length < 2) return;
 
-    // Check if table contains header or cells with A, B, C, D
     const tableText = table.textContent || '';
-    if (!/A[\s\S]*B[\s\S]*C[\s\S]*D/i.test(tableText)) return;
+    const isGridAbcdTable = /A[\s\S]*B[\s\S]*C[\s\S]*D/i.test(tableText);
 
-    // Inspect each row
-    rows.forEach((row) => {
-      const cells = row.querySelectorAll('td, th');
-      if (cells.length < 5) return;
+    if (isGridAbcdTable) {
+      // Inspect each row for blocks of 5 cells: Câu | A | B | C | D
+      rows.forEach(row => {
+        const cells = row.querySelectorAll('td, th');
+        if (cells.length < 5) return;
 
-      // May have multiple blocks of 5 cells (e.g. 4 blocks = 20 cells in official sheet)
-      const blocksCount = Math.floor(cells.length / 5);
-      for (let b = 0; b < blocksCount; b++) {
-        const qCellText = cells[b * 5].textContent?.trim() || '';
-        const qNum = parseInt(qCellText.replace(/\D/g, ''), 10);
-        if (!qNum || qNum > 200) continue;
+        const blocksCount = Math.floor(cells.length / 5);
+        for (let b = 0; b < blocksCount; b++) {
+          const qCellText = (cells[b * 5].textContent || '').trim();
+          const qNum = parseInt(qCellText.replace(/\D/g, ''), 10);
+          if (!qNum || qNum > 500) continue;
 
-        const optLetters: ('A' | 'B' | 'C' | 'D')[] = ['A', 'B', 'C', 'D'];
-        optLetters.forEach((letter, lIdx) => {
-          const cellContent = cells[b * 5 + 1 + lIdx].textContent?.trim() || '';
-          // Check for 'X', 'x', 'Х', '✓', 'v', '1'
-          if (/^[XxХх✓vV1]$/i.test(cellContent) || cellContent.includes('X') || cellContent.includes('Х') || cellContent.includes('✓')) {
-            answerMap[qNum] = letter;
+          const optLetters: ('A' | 'B' | 'C' | 'D')[] = ['A', 'B', 'C', 'D'];
+          const marked: ('A' | 'B' | 'C' | 'D')[] = [];
+          optLetters.forEach((letter, lIdx) => {
+            const cellEl = cells[b * 5 + 1 + lIdx];
+            const cellContent = (cellEl.textContent || '').trim();
+            const isMarkedChar =
+              /^[XxХх✓✔vV1]$/i.test(cellContent) ||
+              /^[\[\(\s]*[XxХх✓✔][\]\)\s.]*$/i.test(cellContent);
+            // Also detect red-colored mark inside table cell
+            const hasRedMark =
+              Boolean(cellContent) &&
+              /color\s*:\s*(?:red|#ff0000|#c00000)/i.test(cellEl.innerHTML || '');
+            if (isMarkedChar || (hasRedMark && /^[XxХх✓✔vV]$/i.test(cellContent))) {
+              marked.push(letter);
+            }
+          });
+          if (marked.length === 1) {
+            answerMap[qNum] = marked[0];
           }
-        });
-      }
-    });
+        }
+      });
+    } else if (/(?:câu|cau|stt|đáp\s*án)/i.test(tableText)) {
+      // Support 2-column / multi-pair tables: Câu | Đáp án | Câu | Đáp án
+      rows.forEach(row => {
+        const cells = row.querySelectorAll('td, th');
+        if (cells.length < 2) return;
+        for (let i = 0; i + 1 < cells.length; i += 2) {
+          const left = (cells[i].textContent || '').trim();
+          const right = (cells[i + 1].textContent || '').trim();
+          const qNumMatch = left.match(/^(?:câu\s*)?(\d+)\.?$/i);
+          const ansMatch = right.match(/^([A-D])\.?$/i);
+          if (qNumMatch && ansMatch) {
+            const qNum = parseInt(qNumMatch[1], 10);
+            if (qNum > 0 && qNum <= 500) {
+              answerMap[qNum] = ansMatch[1].toUpperCase() as 'A' | 'B' | 'C' | 'D';
+            }
+          }
+        }
+      });
+    }
   });
 }
 
@@ -270,6 +299,9 @@ interface SplitOptionItem {
   contentUnderline: boolean;
   prefixBold: boolean;
   prefixUnderline: boolean;
+  boldRatio: number;
+  underlineRatio: number;
+  redRatio: number;
 }
 
 /**
@@ -308,7 +340,7 @@ function splitLineIntoOptions(lineObj: ParsedLine): SplitOptionItem[] {
   }
 
   // Fallback for single-space separated horizontal options (e.g. "A. Đáp án 1 B. Đáp án 2 C. Đáp án 3 D. Đáp án 4")
-  if (matches.length === 1 && matches[0].label === 'A') {
+  if (matches.length >= 1 && matches.length < 4 && matches[0].label === 'A') {
     const singleSpaceRegex = /(?:^|\s+)(\*?([A-D])[.):]\s+)/g;
     const altMatches: typeof matches = [];
     let m2: RegExpExecArray | null;
@@ -324,7 +356,7 @@ function splitLineIntoOptions(lineObj: ParsedLine): SplitOptionItem[] {
         });
       }
     }
-    if (altMatches.length >= 2) {
+    if (altMatches.length > matches.length) {
       matches.length = 0;
       matches.push(...altMatches);
     }
@@ -350,6 +382,10 @@ function splitLineIntoOptions(lineObj: ParsedLine): SplitOptionItem[] {
     let contentUnderline = false;
     let prefixBold = false;
     let prefixUnderline = false;
+    let contentTotalChars = 0;
+    let contentBoldChars = 0;
+    let contentUnderlineChars = 0;
+    let contentRedChars = 0;
 
     for (const seg of lineObj.segments) {
       const segStart = charPos;
@@ -383,13 +419,28 @@ function splitLineIntoOptions(lineObj: ParsedLine): SplitOptionItem[] {
       const contOvStart = Math.max(segStart, cur.prefixEnd);
       const contOvEnd = Math.min(segEnd, nextStart);
       if (contOvEnd > contOvStart) {
-        const contOvText = text.substring(contOvStart, contOvEnd).trim();
-        if (contOvText.length > 0) {
-          if (seg.bold) contentBold = true;
-          if (seg.underline) contentUnderline = true;
+        const contOvLen = text.substring(contOvStart, contOvEnd).replace(/\s+/g, '').length;
+        if (contOvLen > 0) {
+          contentTotalChars += contOvLen;
+          if (seg.bold) {
+            contentBold = true;
+            contentBoldChars += contOvLen;
+          }
+          if (seg.underline) {
+            contentUnderline = true;
+            contentUnderlineChars += contOvLen;
+          }
+          if (seg.color === 'red') {
+            contentRedChars += contOvLen;
+          }
         }
       }
     }
+
+    const boldRatio = contentTotalChars > 0 ? contentBoldChars / contentTotalChars : prefixBold ? 1 : 0;
+    const underlineRatio =
+      contentTotalChars > 0 ? contentUnderlineChars / contentTotalChars : prefixUnderline ? 1 : 0;
+    const redRatio = contentTotalChars > 0 ? contentRedChars / contentTotalChars : isRed ? 1 : 0;
 
     const hasAsterisk =
       optFullText.startsWith('*') ||
@@ -407,6 +458,9 @@ function splitLineIntoOptions(lineObj: ParsedLine): SplitOptionItem[] {
       contentUnderline,
       prefixBold,
       prefixUnderline,
+      boldRatio,
+      underlineRatio,
+      redRatio,
     });
   }
 
@@ -450,34 +504,61 @@ function extractQuestionsFromLines(
     // 3. Check Type 1: In-line Red / Highlight rule
     if (!detectedAns) {
       const redKeys = optKeys.filter(k => attrs[k]?.isRed);
-      if (redKeys.length === 1) detectedAns = redKeys[0];
+      if (redKeys.length === 1) {
+        detectedAns = redKeys[0];
+      } else if (redKeys.length > 1) {
+        const dominantRed = redKeys.filter(k => (attrs[k]?.redRatio || 0) >= 0.7);
+        if (dominantRed.length === 1) detectedAns = dominantRed[0];
+      }
     }
 
-    // 4. Check Type 1: GẠCH CHÂN (Underline: <u>A.</u> hoặc A. <u>Nội dung</u> hoặc <u>A. Nội dung</u>)
+    // 4. Check Type 1: GẠCH CHÂN (Underline) vs FULL BOLD resolution
     if (!detectedAns) {
       const uKeys = optKeys.filter(k => attrs[k]?.isUnderline);
+      const fullBoldKeys = optKeys.filter(
+        k => (attrs[k]?.boldRatio || 0) >= 0.7 && attrs[k]?.prefixBold
+      );
+      const onlyFullBoldKey = fullBoldKeys.length === 1 ? fullBoldKeys[0] : '';
+
       if (uKeys.length === 1) {
-        detectedAns = uKeys[0];
-      } else if (uKeys.length > 1) {
-        const contUKeys = optKeys.filter(k => attrs[k]?.contentUnderline);
-        if (contUKeys.length === 1) {
-          detectedAns = contUKeys[0];
+        const uAttr = attrs[uKeys[0]];
+        // Guard: if a distractor merely has 1 emphasized word underlined (no prefix underline and <35% underlined)
+        // while another option is clearly 100% bolded (prefix + content), trust the full bold answer!
+        if (onlyFullBoldKey && !uAttr?.prefixUnderline && (uAttr?.underlineRatio || 0) < 0.35) {
+          detectedAns = onlyFullBoldKey;
         } else {
-          const prefUKeys = optKeys.filter(k => attrs[k]?.prefixUnderline);
-          if (prefUKeys.length === 1) detectedAns = prefUKeys[0];
+          detectedAns = uKeys[0];
+        }
+      } else if (uKeys.length > 1) {
+        const domUKeys = uKeys.filter(k => (attrs[k]?.underlineRatio || 0) >= 0.7);
+        if (domUKeys.length === 1) {
+          detectedAns = domUKeys[0];
+        } else {
+          const contUKeys = optKeys.filter(k => attrs[k]?.contentUnderline);
+          if (contUKeys.length === 1) {
+            detectedAns = contUKeys[0];
+          } else {
+            const prefUKeys = optKeys.filter(k => attrs[k]?.prefixUnderline);
+            if (prefUKeys.length === 1) detectedAns = prefUKeys[0];
+          }
         }
       }
     }
 
-    // 5. Check Type 1: IN ĐẬM PHẦN NỘI DUNG (Content Bold: A. <b>Nội dung</b> hoặc <b>A. Nội dung</b> khi B., C., D. chỉ in đậm chữ cái đầu)
+    // 5. Check Type 1: IN ĐẬM PHẦN NỘI DUNG (Full or Dominant Content Bold)
     if (!detectedAns) {
-      const contentBoldKeys = optKeys.filter(k => attrs[k]?.contentBold);
-      if (contentBoldKeys.length === 1) {
-        detectedAns = contentBoldKeys[0];
+      const domBoldKeys = optKeys.filter(k => (attrs[k]?.boldRatio || 0) >= 0.7);
+      if (domBoldKeys.length === 1) {
+        detectedAns = domBoldKeys[0];
+      } else {
+        const contentBoldKeys = optKeys.filter(k => attrs[k]?.contentBold);
+        if (contentBoldKeys.length === 1) {
+          detectedAns = contentBoldKeys[0];
+        }
       }
     }
 
-    // 6. Check Type 1: IN ĐẬM CHỮ CÁI ĐẦU HOẶC TOÀN PHƯƠNG ÁN (Option Bold: <b>A.</b> Nội dung khi B., C., D. không in đậm)
+    // 6. Check Type 1: IN ĐẬM CHỮ CÁI ĐẦU HOẶC TOÀN PHƯƠNG ÁN
     if (!detectedAns) {
       const boldKeys = optKeys.filter(k => attrs[k]?.isBold);
       if (boldKeys.length === 1) {
@@ -596,19 +677,41 @@ function extractMetadataFromLines(lines: ParsedLine[]): Partial<ExamMetadata> {
 }
 
 /**
- * Extract trailing answer key table (e.g. 1-A, 2-B, 3-C...)
+ * Extract trailing answer key table ONLY from an explicit standalone answer-key section
+ * (never accidentally matching numbers + letters inside question/option prose!)
  */
 function extractTrailingAnswerKeyFromLines(lines: ParsedLine[]): Record<number, 'A' | 'B' | 'C' | 'D'> {
   const map: Record<number, 'A' | 'B' | 'C' | 'D'> = {};
-  const tailText = lines.slice(-40).map(l => l.text).join('\n');
 
-  const keyMatch = tailText.match(/(?:Đáp án|Bảng đáp án|Answer Key|Key)[:\s]*([\s\S]*)$/i);
-  const textToScan = keyMatch ? keyMatch[1] : tailText;
+  // Locate explicit standalone Answer Key heading in the trailing portion of the document
+  const searchStart = Math.max(0, lines.length - 80);
+  let keySectionStart = -1;
+  for (let i = searchStart; i < lines.length; i++) {
+    const t = (lines[i].text || '').trim();
+    if (
+      /^(?:BẢNG\s*)?(?:ĐÁP\s*ÁN|ANSWER\s*KEY|KEY)(?:\s*(?:THAM\s*KHẢO|CHÍNH\s*THỨC|ĐỀ\s*\d*))?\s*[:\-–.]*(?:\s+(?:Câu\s*)?\d+\s*[\s.:\/-]+\s*[A-D]\b.*)?$/i.test(
+        t
+      ) ||
+      /^-{3,}\s*Hết\s*-{3,}$/i.test(t)
+    ) {
+      keySectionStart = i;
+    }
+  }
 
-  for (const match of textToScan.matchAll(/(?:Câu\s*)?(\d+)[\s.:\/-]+([A-D])(?:\b|\.|\s|$)/gi)) {
+  if (keySectionStart === -1) {
+    return map;
+  }
+
+  const textToScan = lines
+    .slice(keySectionStart)
+    .map(l => l.text)
+    .join('\n');
+
+  // Strict uppercase [A-D] followed by delimiter/end-of-token so prose words are never matched
+  for (const match of textToScan.matchAll(/(?:Câu\s*)?(\d+)\s*[.:\/-]\s*([A-D])(?=$|\s|,|;|\||\.|\))/g)) {
     const qNum = parseInt(match[1], 10);
     const ans = match[2].toUpperCase() as 'A' | 'B' | 'C' | 'D';
-    if (qNum > 0 && qNum <= 200) {
+    if (qNum > 0 && qNum <= 500) {
       map[qNum] = ans;
     }
   }
