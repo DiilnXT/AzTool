@@ -84,6 +84,11 @@ export async function injectIntoTemplateDocx(
     }
   }
 
+  // For Student Version (hasAnswers === false), remove "DUYỆT BỘ MÔN / GIẢNG VIÊN BIÊN SOẠN" below "-----Hết-----"
+  if (!hasAnswers) {
+    docXml = removeApprovalSignatureBlock(docXml);
+  }
+
   zipContent.file('word/document.xml', docXml);
   return await zipContent.generateAsync({
     type: 'blob',
@@ -179,6 +184,10 @@ export async function injectMultipleExamsIntoSingleDocx(
       }
     }
 
+    if (!hasAnswers) {
+      sectionXml = removeApprovalSignatureBlock(sectionXml);
+    }
+
     renderedExamSections.push(sectionXml);
   }
 
@@ -193,6 +202,28 @@ export async function injectMultipleExamsIntoSingleDocx(
     mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     compression: 'DEFLATE',
   });
+}
+
+function removeApprovalSignatureBlock(xml: string): string {
+  // Match each <w:tbl>...</w:tbl> individually so earlier tables (Header / Answer Sheet) are never touched
+  let cleaned = xml.replace(/<w:tbl[\s\S]*?<\/w:tbl>/g, tblBlock => {
+    const plain = tblBlock.replace(/<[^>]+>/g, '');
+    if (/DUYỆT\s*BỘ\s*MÔN|GIẢNG\s*VIÊN\s*BIÊN\s*SOẠN/i.test(plain)) {
+      return '';
+    }
+    return tblBlock;
+  });
+
+  // Fallback for custom templates where signatures are placed in standalone paragraphs instead of a table
+  cleaned = cleaned.replace(/<w:p[\s>][\s\S]*?<\/w:p>/g, pBlock => {
+    const plain = pBlock.replace(/<[^>]+>/g, '');
+    if (/DUYỆT\s*BỘ\s*MÔN|GIẢNG\s*VIÊN\s*BIÊN\s*SOẠN/i.test(plain)) {
+      return '';
+    }
+    return pBlock;
+  });
+
+  return cleaned;
 }
 
 function updateAnswerSheetTableXml(
