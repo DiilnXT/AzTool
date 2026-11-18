@@ -1,5 +1,37 @@
 import { saveAs } from 'file-saver';
 
+/**
+ * Strips extension and unsafe filesystem characters from an uploaded file name
+ * so it can be cleanly prepended to exported AzTool file names.
+ */
+export function extractBaseFileName(rawName?: string): string {
+  if (!rawName) return '';
+  return rawName
+    .trim()
+    .replace(/\.(docx?|pdf|zip|txt)$/i, '')
+    .replace(/[\\/:*?"<>|]+/g, '_')
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+/**
+ * Prepends the sanitized original uploaded file name to an exported file name.
+ * Example: buildPrefixedFileName('De_Toan_12.docx', 'AzTool_ChuanHoa_DAP_AN_DANH_X.docx')
+ *       => 'De_Toan_12_AzTool_ChuanHoa_DAP_AN_DANH_X.docx'
+ */
+export function buildPrefixedFileName(
+  originalFileName: string | undefined,
+  suffixName: string
+): string {
+  const base = extractBaseFileName(originalFileName);
+  if (!base) return suffixName;
+  if (suffixName.toLowerCase().startsWith(`${base.toLowerCase()}_`)) {
+    return suffixName;
+  }
+  return `${base}_${suffixName}`;
+}
+
 export const DOCX_MIME_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const XLSX_MIME_TYPE =

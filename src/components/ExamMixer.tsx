@@ -7,7 +7,7 @@ import { generateStandardDocx, generateCombinedMixedDocx } from '@/lib/docx-gene
 import { useAuth } from '@/lib/auth-context';
 import { captureWorkspaceSnapshot } from '@/lib/workspace-sync';
 import { useToast } from '@/components/ToastProvider';
-import { downloadFileMobileSafe } from '@/lib/mobile-download';
+import { downloadFileMobileSafe, buildPrefixedFileName } from '@/lib/mobile-download';
 import {
   Shuffle,
   Download,
@@ -119,7 +119,10 @@ export function ExamMixer({ examMetadata, questions, onGoToAiAudit }: ExamMixerP
     try {
       const blob = await generateStandardDocx(examMetadata, exam.questions, hasAnswers, exam.code);
       const suffix = hasAnswers ? 'DAP_AN_DANH_X' : 'BAN_SINH_VIEN_LAM_BAI';
-      const fileName = `AzTool_Ma${exam.code}_${suffix}.docx`;
+      const fileName = buildPrefixedFileName(
+        examMetadata.sourceFileName,
+        `AzTool_Ma${exam.code}_${suffix}.docx`
+      );
       await downloadFileMobileSafe(blob, fileName);
       toast.success(
         `Đã tải Mã Đề ${exam.code} (.docx)!`,
@@ -143,7 +146,10 @@ export function ExamMixer({ examMetadata, questions, onGoToAiAudit }: ExamMixerP
       const blob = await generateCombinedMixedDocx(examMetadata, mixedExams, hasAnswers);
       const codesStr = mixedExams.map(e => e.code).join('_');
       const suffix = hasAnswers ? 'DAP_AN_DANH_X' : 'DE_SINH_VIEN';
-      const fileName = `AzTool_TronBo_${mixedExams.length}MaDe_${codesStr}_${suffix}.docx`;
+      const fileName = buildPrefixedFileName(
+        examMetadata.sourceFileName,
+        `AzTool_TronBo_${mixedExams.length}MaDe_${codesStr}_${suffix}.docx`
+      );
       await downloadFileMobileSafe(blob, fileName);
       toast.success(
         `Đã tải File Word Gộp ${mixedExams.length} Mã Đề (.docx)!`,
@@ -167,7 +173,10 @@ export function ExamMixer({ examMetadata, questions, onGoToAiAudit }: ExamMixerP
     );
     try {
       const zipBlob = await createMixedExamsZip(examMetadata, mixedExams);
-      const fileName = `Bo_De_Tron_AzTool_${mixedExams.length}_MaDe.zip`;
+      const fileName = buildPrefixedFileName(
+        examMetadata.sourceFileName,
+        `Bo_De_Tron_AzTool_${mixedExams.length}_MaDe.zip`
+      );
       await downloadFileMobileSafe(zipBlob, fileName);
       toast.success(
         'Đã tải trọn bộ đề nén (.ZIP)!',

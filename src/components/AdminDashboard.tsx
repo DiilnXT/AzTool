@@ -16,7 +16,7 @@ import {
   getSyncPolicy,
   saveSyncPolicy,
 } from '@/lib/workspace-sync';
-import { downloadFileMobileSafe } from '@/lib/mobile-download';
+import { downloadFileMobileSafe, buildPrefixedFileName } from '@/lib/mobile-download';
 import {
   Crown,
   Users,
@@ -599,8 +599,10 @@ export function AdminDashboard() {
 
   const handleDownloadStandardized = async (item: WorkspaceSnapshotItem) => {
     try {
-      const cleanName = (item.originalFileName || 'DeThi').replace(/\.docx$/i, '');
-      const outName = `AzTool_ChuanHoa_${cleanName}.docx`;
+      const outName = buildPrefixedFileName(
+        item.originalFileName || 'DeThi',
+        'AzTool_ChuanHoa.docx'
+      );
       if (item.standardizedBlob) {
         await downloadFileMobileSafe(item.standardizedBlob, outName);
       } else {

@@ -32,6 +32,7 @@ export interface ExamMetadata {
   examYear: string;
   examCode: string;
   note: string;
+  sourceFileName?: string;
 }
 
 export interface ExamData {

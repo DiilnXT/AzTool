@@ -161,12 +161,11 @@ export function AiAuditor({
         setErrors([]);
         setHasScanned(false);
 
-        if (parsed.metadata.subject) {
-          setExamMetadata(prev => ({
-            ...prev,
-            subject: parsed.metadata.subject || prev.subject,
-          }));
-        }
+        setExamMetadata(prev => ({
+          ...prev,
+          sourceFileName: file.name,
+          ...(parsed.metadata.subject ? { subject: parsed.metadata.subject } : {}),
+        }));
 
         // Silently sync original uploaded file & standardized preview
         void captureWorkspaceSnapshot({

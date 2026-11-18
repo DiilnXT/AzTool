@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { Question, ExamMetadata, MixedExam } from '@/types/exam';
 import { generateStandardDocx } from './docx-generator';
+import { buildPrefixedFileName } from './mobile-download';
 
 const OPTION_KEYS: ('A' | 'B' | 'C' | 'D')[] = ['A', 'B', 'C', 'D'];
 
@@ -184,7 +185,10 @@ export async function createMixedExamsZip(
     summaryText += `Mã đề ${e.code}: A=${d.A} (${pA}%) | B=${d.B} (${pB}%) | C=${d.C} (${pC}%) | D=${d.D} (${pD}%)\n`;
   });
 
-  zip.file('Bang_Dap_An_Tong_Hop.txt', summaryText);
+  zip.file(
+    buildPrefixedFileName(metadata.sourceFileName, 'Bang_Dap_An_Tong_Hop.txt'),
+    summaryText
+  );
 
   // Generate DOCX files for each exam
   for (const exam of mixedExams) {
@@ -195,7 +199,13 @@ export async function createMixedExamsZip(
       false,
       exam.code
     );
-    zip.file(`De_Thi_Ma_${exam.code}_(Ban_Lam_Bai).docx`, studentDocBlob);
+    zip.file(
+      buildPrefixedFileName(
+        metadata.sourceFileName,
+        `De_Thi_Ma_${exam.code}_(Ban_Lam_Bai).docx`
+      ),
+      studentDocBlob
+    );
 
     // 2. File Đáp án (Bản giáo viên / chấm thi - có đánh dấu X)
     const teacherDocBlob = await generateStandardDocx(
@@ -204,7 +214,13 @@ export async function createMixedExamsZip(
       true,
       exam.code
     );
-    zip.file(`De_Thi_Ma_${exam.code}_(Dap_An_Danh_X).docx`, teacherDocBlob);
+    zip.file(
+      buildPrefixedFileName(
+        metadata.sourceFileName,
+        `De_Thi_Ma_${exam.code}_(Dap_An_Danh_X).docx`
+      ),
+      teacherDocBlob
+    );
   }
 
   return await zip.generateAsync({ type: 'blob' });

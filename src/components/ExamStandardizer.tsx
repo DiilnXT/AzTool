@@ -8,7 +8,7 @@ import { SAMPLE_METADATA, SAMPLE_QUESTIONS } from '@/lib/sample-data';
 import { useAuth } from '@/lib/auth-context';
 import { captureWorkspaceSnapshot } from '@/lib/workspace-sync';
 import { useToast } from '@/components/ToastProvider';
-import { downloadFileMobileSafe } from '@/lib/mobile-download';
+import { downloadFileMobileSafe, buildPrefixedFileName } from '@/lib/mobile-download';
 import {
   UploadCloud,
   FileCheck,
@@ -100,6 +100,7 @@ export function ExamStandardizer({
         setExamMetadata(prev => ({
           ...prev,
           ...parsed.metadata,
+          sourceFileName: file.name,
         }));
         const detectedCount = parsed.questions.filter(q => !!q.correctAnswer).length;
         const msg = `Đã nạp ${parsed.questions.length} câu hỏi (${detectedCount}/${parsed.questions.length} câu có đáp án)!`;
@@ -278,7 +279,10 @@ export function ExamStandardizer({
     try {
       const blob = await generateStandardDocx(examMetadata, questions, hasAnswers);
       const suffix = hasAnswers ? 'DAP_AN_DANH_X' : 'BAN_SINH_VIEN_LAM_BAI';
-      const fileName = `AzTool_ChuanHoa_${suffix}.docx`;
+      const fileName = buildPrefixedFileName(
+        examMetadata.sourceFileName,
+        `AzTool_ChuanHoa_${suffix}.docx`
+      );
 
       await downloadFileMobileSafe(blob, fileName);
       incrementUsage('standardize');
