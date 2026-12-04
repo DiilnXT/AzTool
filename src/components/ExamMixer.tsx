@@ -35,7 +35,11 @@ export function ExamMixer({ examMetadata, questions, onGoToAiAudit }: ExamMixerP
   const [numExams, setNumExams] = useState(4);
   const [startCode, setStartCode] = useState('101');
   const [balancedDistribution, setBalancedDistribution] = useState(true);
-  const [mixedExams, setMixedExams] = useState<MixedExam[]>([]);
+  const [mixedState, setMixedState] = useState<{
+    source: Question[];
+    exams: MixedExam[];
+  }>({ source: questions, exams: [] });
+  const mixedExams = mixedState.source === questions ? mixedState.exams : [];
   const [activeCodeTab, setActiveCodeTab] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [isZipping, setIsZipping] = useState(false);
@@ -83,8 +87,9 @@ export function ExamMixer({ examMetadata, questions, onGoToAiAudit }: ExamMixerP
           balancedDistribution
         );
 
-        setMixedExams(results);
+        setMixedState({ source: questions, exams: results });
         setActiveCodeTab(results[0]?.code || '');
+        incrementUsage('mix');
 
         void captureWorkspaceSnapshot({
           userEmail: user?.email || 'khach@aztool.vercel.app',
@@ -241,7 +246,9 @@ export function ExamMixer({ examMetadata, questions, onGoToAiAudit }: ExamMixerP
                 min={1}
                 max={50}
                 value={numExams}
-                onChange={e => setNumExams(Math.max(1, parseInt(e.target.value) || 1))}
+                onChange={e =>
+                  setNumExams(Math.min(50, Math.max(1, parseInt(e.target.value, 10) || 1)))
+                }
                 className="w-16 p-1 text-center font-bold rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white"
               />
             </div>
@@ -260,7 +267,14 @@ export function ExamMixer({ examMetadata, questions, onGoToAiAudit }: ExamMixerP
               className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 font-mono text-xs font-bold focus:ring-2 focus:ring-[#7d2ae8] outline-hidden"
             />
             <p className="text-[11px] text-neutral-400">
-              Sẽ tạo các mã đề: <strong className="text-purple-600 dark:text-purple-400">{startCode}, {(parseInt(startCode, 10) || 101) + 1}...</strong>
+              Sẽ tạo các mã đề:{' '}
+              <strong className="text-purple-600 dark:text-purple-400">
+                {numExams === 1
+                  ? parseInt(startCode, 10) || 101
+                  : `${parseInt(startCode, 10) || 101}, ${(parseInt(startCode, 10) || 101) + 1}${
+                      numExams > 2 ? ` … ${(parseInt(startCode, 10) || 101) + numExams - 1}` : ''
+                    }`}
+              </strong>
             </p>
           </div>
 
@@ -298,6 +312,31 @@ export function ExamMixer({ examMetadata, questions, onGoToAiAudit }: ExamMixerP
           </div>
         </div>
       </div>
+
+      {/* Empty State when no questions loaded yet */}
+      {questions.length === 0 && (
+        <div className="canva-card p-8 text-center border border-dashed border-purple-300/80 dark:border-purple-800/60 bg-purple-50/30 dark:bg-purple-950/15 space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-[#7d2ae8] dark:text-purple-300 flex items-center justify-center mx-auto">
+            <Shuffle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-sm font-black text-neutral-900 dark:text-white">
+              Chưa có dữ liệu đề thi để trộn mã đề
+            </h3>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-md mx-auto">
+              Hãy tải file đề gốc (.docx) ở mục <strong>AI Soát Lỗi</strong> hoặc <strong>Chuẩn Hóa 1 Chạm</strong> trước, sau đó quay lại đây để sinh các mã đề cân bằng 25%.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onGoToAiAudit}
+            className="canva-btn-primary px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm inline-flex items-center gap-2 canva-tap cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Đi Tải Đề Thi Ngay</span>
+          </button>
+        </div>
+      )}
 
       {/* Results Section */}
       {mixedExams.length > 0 && (

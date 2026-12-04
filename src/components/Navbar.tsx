@@ -8,7 +8,6 @@ import {
   Settings,
   LogIn,
   LogOut,
-  Home,
   Sun,
   Moon,
   CheckCircle2,
@@ -244,7 +243,7 @@ export function Navbar({
                   <div className="text-xs font-black text-neutral-900 dark:text-white leading-tight flex items-center gap-1.5">
                     <span className="max-w-[120px] truncate">{user.displayName}</span>
                     {isPro && !isSuperAdmin && (
-                      <span className="px-1.5 py-0.2 rounded-md text-[9px] font-black bg-gradient-to-r from-amber-400 to-orange-500 text-white">
+                      <span className="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-gradient-to-r from-amber-400 to-orange-500 text-white leading-none">
                         VIP
                       </span>
                     )}

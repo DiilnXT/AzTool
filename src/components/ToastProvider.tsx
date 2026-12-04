@@ -37,30 +37,35 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
+  // Cleanup all active toast timers on unmount
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      Object.values(timers).forEach(clearTimeout);
+    };
+  }, []);
+
   // Smoothly creep displayProgress between milestones so % never looks frozen
   useEffect(() => {
-    if (!activeLoading) {
-      setDisplayProgress(0);
-      return;
-    }
-    if (typeof activeLoading.progress === 'number') {
-      setDisplayProgress(prev => Math.max(prev, Math.min(99, Math.round(activeLoading.progress!))));
-    } else {
-      setDisplayProgress(prev => (prev < 12 ? 12 : prev));
-    }
+    if (!activeLoading) return;
 
     const interval = setInterval(() => {
       setDisplayProgress(prev => {
+        const floorTarget =
+          typeof activeLoading.progress === 'number'
+            ? Math.min(99, Math.round(activeLoading.progress))
+            : 12;
+        const base = Math.max(prev, floorTarget);
         const targetCap =
           typeof activeLoading.progress === 'number'
             ? Math.min(98, activeLoading.progress + 8)
             : 92;
-        if (prev < targetCap) {
-          return prev + 1;
+        if (base < targetCap) {
+          return base + 1;
         }
-        return prev;
+        return base;
       });
-    }, 320);
+    }, 280);
 
     return () => clearInterval(interval);
   }, [activeLoading]);
@@ -126,10 +131,18 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const showLoading = useCallback((title: string, subtitle?: string, progress?: number) => {
     setActiveLoading({ title, subtitle, progress });
+    setDisplayProgress(prev =>
+      typeof progress === 'number'
+        ? Math.max(prev, Math.min(99, Math.round(progress)))
+        : prev < 12
+        ? 12
+        : prev
+    );
   }, []);
 
   const hideLoading = useCallback(() => {
     setActiveLoading(null);
+    setDisplayProgress(0);
   }, []);
 
   return (
@@ -194,8 +207,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Top-Right Compact Notification Stack */}
-      <div className="fixed top-16 right-4 z-[140] flex flex-col items-end gap-2.5 w-full max-w-sm pointer-events-none px-2 sm:px-0">
+      {/* Top-Right Compact Notification Stack (Mobile-Safe: never overflows 360px screens) */}
+      <div
+        role="region"
+        aria-live="polite"
+        aria-label="Thông báo hệ thống"
+        className="fixed top-16 left-3 right-3 sm:left-auto sm:right-4 z-[140] flex flex-col items-end gap-2.5 sm:w-full sm:max-w-sm pointer-events-none"
+      >
         {/* Toast Messages */}
         {toasts.map(item => {
           const styleMap = {
@@ -229,7 +247,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           return (
             <div
               key={item.id}
-              className={`pointer-events-auto w-full rounded-2xl bg-white/95 dark:bg-[#141724]/95 backdrop-blur-xl border ${styleMap.border} shadow-xl p-3 flex items-start gap-2.5 transition-all duration-200`}
+              role="status"
+              className={`toast-enter pointer-events-auto w-full rounded-2xl bg-white/95 dark:bg-[#141724]/95 backdrop-blur-xl border ${styleMap.border} shadow-xl p-3 flex items-start gap-2.5 transition-all duration-200`}
             >
               <div
                 className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${styleMap.iconBg}`}
@@ -247,8 +266,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 )}
               </div>
               <button
+                type="button"
+                aria-label="Đóng thông báo"
                 onClick={() => removeToast(item.id)}
-                className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 p-1 rounded-lg transition"
+                className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 p-1 rounded-lg transition cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

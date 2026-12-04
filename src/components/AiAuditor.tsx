@@ -107,11 +107,7 @@ export function AiAuditor({
     loading: boolean;
   } | null>(null);
   const [activeVariantTab, setActiveVariantTab] = useState<number>(0);
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  const isMounted = typeof document !== 'undefined';
 
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
@@ -231,8 +227,8 @@ export function AiAuditor({
       return;
     }
 
-    setQuestions(SAMPLE_QUESTIONS);
-    setExamMetadata(SAMPLE_METADATA);
+    setQuestions(SAMPLE_QUESTIONS.map(q => ({ ...q, options: { ...q.options } })));
+    setExamMetadata({ ...SAMPLE_METADATA, sourceFileName: undefined });
     setUploadedFileName('De_Mau_Chuan_AzTool.docx');
     setErrors([]);
     setHasScanned(false);

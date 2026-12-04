@@ -48,7 +48,7 @@ function TabLockedView({
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = () => {
-    navigator.clipboard.writeText('lenhatduy.vietnam@gmail.com');
+    void navigator.clipboard?.writeText('lenhatduy.vietnam@gmail.com');
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
@@ -147,6 +147,7 @@ function DailyLimitModal() {
   const {
     user,
     isSuperAdmin,
+    isPro,
     dailyLimit,
     dailyUsed,
     dailyRemaining,
@@ -157,20 +158,48 @@ function DailyLimitModal() {
   } = useAuth();
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    if (!limitModalState?.isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeLimitModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [limitModalState?.isOpen, closeLimitModal]);
+
   if (!limitModalState?.isOpen || !user || isSuperAdmin) return null;
 
   const handleCopyAdminEmail = () => {
-    navigator.clipboard.writeText('lenhatduy.vietnam@gmail.com');
+    void navigator.clipboard?.writeText('lenhatduy.vietnam@gmail.com');
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg rounded-3xl bg-white dark:bg-[#141724] border-2 border-rose-500/40 dark:border-rose-500/40 shadow-2xl p-6 sm:p-8 text-center space-y-5">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Thông tin hạn mức sử dụng"
+      onClick={closeLimitModal}
+      className="fixed inset-0 z-[120] flex items-center justify-center p-3.5 sm:p-4 bg-black/65 backdrop-blur-sm modal-backdrop-enter"
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        className={`relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#141724] border-2 shadow-2xl p-6 sm:p-8 text-center space-y-5 modal-card-enter ${
+          isPro
+            ? 'border-amber-400/60 dark:border-amber-500/50'
+            : isDailyLimitReached
+            ? 'border-rose-500/50 dark:border-rose-500/50'
+            : 'border-purple-300/60 dark:border-purple-800/60'
+        }`}
+      >
         <button
+          type="button"
           onClick={closeLimitModal}
-          className="absolute top-4 right-4 p-2 rounded-xl text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
+          className="absolute top-4 right-4 p-2 rounded-xl text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
           aria-label="Đóng thông báo"
         >
           <X className="w-4 h-4" />
@@ -178,12 +207,16 @@ function DailyLimitModal() {
 
         <div
           className={`w-16 h-16 rounded-3xl mx-auto flex items-center justify-center shadow-lg ${
-            isDailyLimitReached
+            isPro
+              ? 'bg-gradient-to-br from-amber-400 via-amber-500 to-orange-500 text-white shadow-amber-500/30'
+              : isDailyLimitReached
               ? 'bg-gradient-to-br from-rose-500 to-amber-500 text-white shadow-rose-500/30'
               : 'bg-gradient-to-br from-[#7d2ae8] to-[#00c4cc] text-white shadow-purple-500/30'
           }`}
         >
-          {isDailyLimitReached ? (
+          {isPro ? (
+            <Crown className="w-8 h-8" />
+          ) : isDailyLimitReached ? (
             <AlertTriangle className="w-8 h-8" />
           ) : (
             <Zap className="w-8 h-8" />
@@ -193,24 +226,30 @@ function DailyLimitModal() {
         <div className="space-y-2">
           <span
             className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-black border ${
-              isDailyLimitReached
+              isPro
+                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                : isDailyLimitReached
                 ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border-rose-300 dark:border-rose-800'
                 : 'bg-purple-100 text-[#7d2ae8] dark:bg-purple-950/80 dark:text-purple-300 border-purple-300 dark:border-purple-800'
             }`}
           >
-            <Clock className="w-3.5 h-3.5" />
-            {isDailyLimitReached
+            {isPro ? <Crown className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+            {isPro
+              ? 'ĐẶC QUYỀN TÀI KHOẢN VIP • KHÔNG GIỚI HẠN (∞)'
+              : isDailyLimitReached
               ? 'ĐÃ HẾT LIMIT SỬ DỤNG TRONG NGÀY (5/5 LẦN)'
               : `HẠN MỨC SỬ DỤNG TRONG NGÀY (${dailyUsed}/${dailyLimit} LẦN)`}
           </span>
 
           <h3 className="text-xl sm:text-2xl font-black text-neutral-900 dark:text-white">
-            {isDailyLimitReached
+            {isPro
+              ? 'Tài Khoản VIP Không Giới Hạn Lượt Ngày!'
+              : isDailyLimitReached
               ? 'Bạn Đã Dùng Hết 5/5 Lượt Hôm Nay!'
               : `Còn ${dailyRemaining}/${dailyLimit} Lượt Sử Dụng Hôm Nay`}
           </h3>
 
-          {limitModalState.featureName && isDailyLimitReached && (
+          {!isPro && limitModalState.featureName && isDailyLimitReached && (
             <p className="text-xs font-bold text-rose-600 dark:text-rose-400">
               Tính năng đang gọi: {limitModalState.featureName}
             </p>
@@ -221,7 +260,11 @@ function DailyLimitModal() {
             <strong className="text-[#7d2ae8] dark:text-purple-300 font-mono">
               {user.email}
             </strong>{' '}
-            {isDailyLimitReached ? (
+            {isPro ? (
+              <>
+                đã được Quản trị viên kích hoạt gói <strong>VIP Không Giới Hạn (∞)</strong>. Bạn có thể chuẩn hóa, trộn đề, rà soát giáo trình và cắt tách PDF thoải mái không giới hạn số lượt mỗi ngày!
+              </>
+            ) : isDailyLimitReached ? (
               <>
                 đã sử dụng hết <strong>{dailyLimit}/{dailyLimit} lần</strong> trong ngày{' '}
                 <strong>{todayDateKey}</strong> (tính từ <strong>00h00 đến 23h59</strong>). Khi đã dùng quá giới hạn 5 lần/ngày, bạn không thể sử dụng thêm tính năng cho đến ngày hôm sau.
@@ -239,71 +282,85 @@ function DailyLimitModal() {
           </p>
         </div>
 
-        {/* Visual 5-Slot Progress */}
-        <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-900/90 border border-neutral-200 dark:border-neutral-800 space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-bold">
-            <span className="text-neutral-600 dark:text-neutral-400">
-              Khung giờ tính: 00h00 – 23h59 ({todayDateKey})
-            </span>
-            <span
-              className={
-                isDailyLimitReached
-                  ? 'text-rose-600 dark:text-rose-400 font-black'
-                  : 'text-emerald-600 dark:text-emerald-400 font-black'
-              }
-            >
-              Đã dùng {dailyUsed}/{dailyLimit} lượt
-            </span>
+        {/* Visual Progress OR VIP Summary */}
+        {isPro ? (
+          <div className="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between font-bold">
+              <span className="text-amber-900 dark:text-amber-200">Lượt đã thực thi hôm nay ({todayDateKey})</span>
+              <span className="font-black text-amber-600 dark:text-amber-400">{dailyUsed} / ∞ lượt</span>
+            </div>
+            <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 text-left">
+              ★ Huy hiệu VIP được đồng bộ thời gian thực trên toàn bộ thiết bị đăng nhập tài khoản của bạn.
+            </p>
           </div>
-          <div className="grid grid-cols-5 gap-2">
-            {[1, 2, 3, 4, 5].map(slot => {
-              const used = slot <= dailyUsed;
-              return (
-                <div
-                  key={slot}
-                  className={`h-2.5 rounded-full transition-all ${
-                    used
-                      ? isDailyLimitReached
-                        ? 'bg-gradient-to-r from-rose-500 to-amber-500'
-                        : 'bg-gradient-to-r from-[#7d2ae8] to-[#00c4cc]'
-                      : 'bg-neutral-200 dark:bg-neutral-800'
-                  }`}
-                />
-              );
-            })}
+        ) : (
+          <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-900/90 border border-neutral-200 dark:border-neutral-800 space-y-2.5">
+            <div className="flex items-center justify-between text-xs font-bold">
+              <span className="text-neutral-600 dark:text-neutral-400">
+                Khung giờ tính: 00h00 – 23h59 ({todayDateKey})
+              </span>
+              <span
+                className={
+                  isDailyLimitReached
+                    ? 'text-rose-600 dark:text-rose-400 font-black'
+                    : 'text-emerald-600 dark:text-emerald-400 font-black'
+                }
+              >
+                Đã dùng {dailyUsed}/{dailyLimit} lượt
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {[1, 2, 3, 4, 5].map(slot => {
+                const used = slot <= dailyUsed;
+                return (
+                  <div
+                    key={slot}
+                    className={`h-2.5 rounded-full transition-all ${
+                      used
+                        ? isDailyLimitReached
+                          ? 'bg-gradient-to-r from-rose-500 to-amber-500'
+                          : 'bg-gradient-to-r from-[#7d2ae8] to-[#00c4cc]'
+                        : 'bg-neutral-200 dark:bg-neutral-800'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+              🔄 Hạn mức sẽ tự động reset về <strong>0/5 lượt</strong> vào đúng{' '}
+              <strong>00h00 ngày mai</strong>.
+            </p>
           </div>
-          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-            🔄 Hạn mức sẽ tự động reset về <strong>0/5 lượt</strong> vào đúng{' '}
-            <strong>00h00 ngày mai</strong>.
-          </p>
-        </div>
+        )}
 
-        {/* Contact Admin Box */}
-        <div className="p-3.5 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/60 text-left space-y-2">
-          <div className="text-xs font-bold text-neutral-800 dark:text-neutral-200">
-            Cần cấp thêm lượt sử dụng trong ngày? Liên hệ Admin:
+        {/* Contact Admin Box (only for non-VIP users) */}
+        {!isPro && (
+          <div className="p-3.5 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/60 text-left space-y-2">
+            <div className="text-xs font-bold text-neutral-800 dark:text-neutral-200">
+              Cần cấp VIP không giới hạn lượt ngày? Liên hệ Admin:
+            </div>
+            <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+              <span className="font-mono font-bold text-xs text-[#7d2ae8] dark:text-purple-300 truncate">
+                lenhatduy.vietnam@gmail.com
+              </span>
+              <button
+                type="button"
+                onClick={handleCopyAdminEmail}
+                className="canva-btn-primary px-3 py-1 rounded-lg text-[11px] font-bold shrink-0 cursor-pointer"
+              >
+                {copied ? '✓ Đã chép' : 'Sao chép'}
+              </button>
+            </div>
           </div>
-          <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-            <span className="font-mono font-bold text-xs text-[#7d2ae8] dark:text-purple-300">
-              lenhatduy.vietnam@gmail.com
-            </span>
-            <button
-              type="button"
-              onClick={handleCopyAdminEmail}
-              className="canva-btn-primary px-3 py-1 rounded-lg text-[11px] font-bold"
-            >
-              {copied ? '✓ Đã chép' : 'Sao chép'}
-            </button>
-          </div>
-        </div>
+        )}
 
         <div className="flex items-center justify-center gap-3 pt-1">
           <button
             type="button"
             onClick={closeLimitModal}
-            className="canva-btn-primary w-full py-3 rounded-xl text-xs font-black shadow-md canva-tap"
+            className="canva-btn-primary w-full py-3 rounded-xl text-xs font-black shadow-md canva-tap cursor-pointer"
           >
-            Đã Hiểu Thông Báo Giới Hạn (00h00 – 23h59)
+            {isPro ? 'Tiếp Tục Làm Việc' : 'Đã Hiểu Thông Báo Giới Hạn (00h00 – 23h59)'}
           </button>
         </div>
       </div>
@@ -331,6 +388,7 @@ function MainApp() {
   const [examSubTab, setExamSubTabState] = useState<'ai-audit' | 'standardize' | 'mix'>('ai-audit');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
+  const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null);
   const [showLandingPage, setShowLandingPage] = useState(false);
 
   useEffect(() => {
@@ -338,11 +396,13 @@ function MainApp() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsCommandOpen(prev => !prev);
+      } else if (e.key === 'Escape' && legalModal) {
+        setLegalModal(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [legalModal]);
 
   // Core Exam State
   const [examMetadata, setExamMetadata] = useState<ExamMetadata>(SAMPLE_METADATA);
@@ -368,6 +428,9 @@ function MainApp() {
   };
 
   const setActiveTab = (tab: TopWorkspaceTab) => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     if (tab === 'ai-audit' || tab === 'standardize' || tab === 'mix') {
       setActiveTabState('exam-tools');
       setExamSubTab(tab);
@@ -796,6 +859,71 @@ function MainApp() {
       {/* Daily Limit Notification Modal (5 uses/day: 00h00 - 23h59) */}
       <DailyLimitModal />
 
+      {/* Legal & Privacy Info Modal */}
+      {legalModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={legalModal === 'terms' ? 'Điều Khoản Dịch Vụ' : 'Chính Sách Bảo Mật'}
+          onClick={() => setLegalModal(null)}
+          className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm modal-backdrop-enter"
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#141724] border border-neutral-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4 modal-card-enter"
+          >
+            <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-3">
+              <h3 className="text-base font-black text-neutral-900 dark:text-white">
+                {legalModal === 'terms' ? 'Điều Khoản Dịch Vụ AzTool' : 'Chính Sách Bảo Mật AzTool'}
+              </h3>
+              <button
+                type="button"
+                aria-label="Đóng"
+                onClick={() => setLegalModal(null)}
+                className="p-1.5 rounded-xl text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {legalModal === 'terms' ? (
+              <div className="text-xs text-neutral-600 dark:text-neutral-300 space-y-2.5 leading-relaxed">
+                <p>
+                  <strong>1. Phạm vi sử dụng:</strong> AzTool Studio cung cấp bộ công cụ hỗ trợ chuẩn hóa đề thi, trộn mã đề cân bằng, rà soát đề án/giáo trình Word và cắt tách PDF dành cho giảng viên, giáo viên và nhà trường.
+                </p>
+                <p>
+                  <strong>2. Hạn mức hằng ngày:</strong> Mỗi tài khoản đăng nhập được cấp miễn phí 5 lượt xử lý mỗi ngày (00h00 – 23h59). Tài khoản VIP được mở không giới hạn lượt.
+                </p>
+                <p>
+                  <strong>3. Bản quyền nội dung:</strong> Toàn bộ đề thi, giáo trình và tài liệu tải lên thuộc quyền sở hữu của người dùng; người dùng chịu trách nhiệm đối soát kết quả trước khi in ấn chính thức.
+                </p>
+              </div>
+            ) : (
+              <div className="text-xs text-neutral-600 dark:text-neutral-300 space-y-2.5 leading-relaxed">
+                <p>
+                  <strong>1. Xử lý trực tiếp tại trình duyệt (Client-Side):</strong> Các thao tác chuẩn hóa Word, trộn đề và cắt/tách trang PDF được xử lý trực tiếp trên trình duyệt của bạn nhằm đảm bảo tốc độ và an toàn dữ liệu.
+                </p>
+                <p>
+                  <strong>2. Thông tin tài khoản:</strong> AzTool chỉ lưu trữ địa chỉ Gmail, tên hiển thị, trạng thái phân quyền và bộ đếm lượt dùng ngày phục vụ vận hành hệ thống.
+                </p>
+                <p>
+                  <strong>3. Liên hệ hỗ trợ:</strong> Mọi yêu cầu xóa dữ liệu hoặc cấp quyền vui lòng liên hệ Quản trị viên qua email{' '}
+                  <a href="mailto:lenhatduy.vietnam@gmail.com" className="text-[#7d2ae8] dark:text-[#00c4cc] font-bold underline">
+                    lenhatduy.vietnam@gmail.com
+                  </a>.
+                </p>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setLegalModal(null)}
+              className="canva-btn-primary w-full py-2.5 rounded-xl text-xs font-bold cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* SaaS Clean Footer */}
       <footer className="w-full border-t border-neutral-200/80 dark:border-neutral-800/80 bg-white/80 dark:bg-[#11131a]/80 backdrop-blur-md py-5 px-4 sm:px-6 transition-colors mt-auto">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
@@ -804,17 +932,30 @@ function MainApp() {
             <span>© 2026 AzTool Studio (AzTool.vercel.app). All rights reserved.</span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-5 text-[11px] text-neutral-400">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 text-[11px] text-neutral-500 dark:text-neutral-400">
             <button
+              type="button"
               onClick={() => setActiveTab('guide')}
-              className="hover:text-[#7d2ae8] transition font-medium"
+              className="hover:text-[#7d2ae8] dark:hover:text-[#00c4cc] transition font-medium cursor-pointer"
             >
               Quy Chuẩn Soạn Đề
             </button>
             <span>•</span>
-            <span>Điều Khoản Dịch Vụ</span>
+            <button
+              type="button"
+              onClick={() => setLegalModal('terms')}
+              className="hover:text-[#7d2ae8] dark:hover:text-[#00c4cc] transition font-medium cursor-pointer"
+            >
+              Điều Khoản Dịch Vụ
+            </button>
             <span>•</span>
-            <span>Chính Sách Bảo Mật</span>
+            <button
+              type="button"
+              onClick={() => setLegalModal('privacy')}
+              className="hover:text-[#7d2ae8] dark:hover:text-[#00c4cc] transition font-medium cursor-pointer"
+            >
+              Chính Sách Bảo Mật
+            </button>
             <span>•</span>
             <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />

@@ -310,11 +310,22 @@ export function PdfOfficeStudio() {
           type="file"
           accept=".pdf,application/pdf"
           className="hidden"
-          onChange={e => void handleSelectFile(e.target.files)}
+          onChange={e => {
+            void handleSelectFile(e.target.files);
+            e.target.value = '';
+          }}
         />
 
         <div
+          role="button"
+          tabIndex={0}
           onClick={() => fileInputRef.current?.click()}
+          onKeyDown={e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
           onDragOver={e => e.preventDefault()}
           onDrop={e => {
             e.preventDefault();

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 
 interface DeQLogoProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -13,6 +13,11 @@ export function DeQLogo({
   showSubtitle = true,
   isLoadingMode = false,
 }: DeQLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const gradMainId = `az-grad-main-${uid}`;
+  const gradAccentId = `az-grad-accent-${uid}`;
+  const glowId = `az-glow-${uid}`;
+  const orbitGradId = `az-orbit-grad-${uid}`;
   const dimensions = {
     xs: { w: 46, h: 30, title: 'text-sm', sub: 'text-[8px]' },
     sm: { w: 62, h: 38, title: 'text-lg', sub: 'text-[9px]' },
@@ -39,7 +44,7 @@ export function DeQLogo({
           <div className="pointer-events-none absolute -inset-1.5 rounded-2xl overflow-hidden">
             <svg className="w-full h-full az-orbit-spin" viewBox="0 0 100 100">
               <defs>
-                <linearGradient id="az-orbit-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <linearGradient id={orbitGradId} x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stopColor="#00c4cc" stopOpacity="1" />
                   <stop offset="50%" stopColor="#7d2ae8" stopOpacity="0.8" />
                   <stop offset="100%" stopColor="#ff66c4" stopOpacity="0" />
@@ -50,7 +55,7 @@ export function DeQLogo({
                 cy="50"
                 r="46"
                 fill="none"
-                stroke="url(#az-orbit-grad)"
+                stroke={`url(#${orbitGradId})`}
                 strokeWidth="4"
                 strokeLinecap="round"
                 strokeDasharray="160 140"
@@ -68,19 +73,19 @@ export function DeQLogo({
           className="overflow-visible relative z-10"
         >
           <defs>
-            <linearGradient id="az-grad-main" x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient id={gradMainId} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#00c4cc" />
               <stop offset="50%" stopColor="#7d2ae8" />
               <stop offset="100%" stopColor="#ff66c4" />
             </linearGradient>
 
-            <linearGradient id="az-grad-accent" x1="0%" y1="100%" x2="100%" y2="0%">
+            <linearGradient id={gradAccentId} x1="0%" y1="100%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#7d2ae8" />
               <stop offset="50%" stopColor="#ff66c4" />
               <stop offset="100%" stopColor="#ffb800" />
             </linearGradient>
 
-            <filter id="az-glow" x="-20%" y="-20%" width="140%" height="140%">
+            <filter id={glowId} x="-20%" y="-20%" width="140%" height="140%">
               <feGaussianBlur stdDeviation="2.2" result="blur" />
               <feComposite in="SourceGraphic" in2="blur" operator="over" />
             </filter>
@@ -91,27 +96,27 @@ export function DeQLogo({
             <g opacity="0.22">
               <path
                 d="M 18 78 C 28 56, 44 20, 56 14 C 63 11, 68 24, 74 52 C 78 68, 82 77, 88 79"
-                stroke="url(#az-grad-main)"
+                stroke={`url(#${gradMainId})`}
                 strokeWidth="7.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
               <path
                 d="M 28 53 C 46 47, 68 45, 86 50"
-                stroke="url(#az-grad-accent)"
+                stroke={`url(#${gradAccentId})`}
                 strokeWidth="5.5"
                 strokeLinecap="round"
               />
               <path
                 d="M 98 38 C 114 34, 132 34, 145 36 C 128 52, 110 64, 98 76 C 114 78, 134 78, 154 71"
-                stroke="url(#az-grad-main)"
+                stroke={`url(#${gradMainId})`}
                 strokeWidth="6.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
               <path
                 d="M 22 88 C 65 96, 122 93, 168 78 C 155 83, 132 86, 112 84"
-                stroke="url(#az-grad-accent)"
+                stroke={`url(#${gradAccentId})`}
                 strokeWidth="3.6"
                 strokeLinecap="round"
               />
@@ -122,11 +127,11 @@ export function DeQLogo({
           <path
             d="M 18 78 C 28 56, 44 20, 56 14 C 63 11, 68 24, 74 52 C 78 68, 82 77, 88 79"
             pathLength={100}
-            stroke="url(#az-grad-main)"
+            stroke={`url(#${gradMainId})`}
             strokeWidth="7.5"
             strokeLinecap="round"
             strokeLinejoin="round"
-            filter="url(#az-glow)"
+            filter={`url(#${glowId})`}
             className={`calligraphy-path ${strokeClass(1)}`}
           />
 
@@ -134,7 +139,7 @@ export function DeQLogo({
           <path
             d="M 28 53 C 46 47, 68 45, 86 50"
             pathLength={100}
-            stroke="url(#az-grad-accent)"
+            stroke={`url(#${gradAccentId})`}
             strokeWidth="5.5"
             strokeLinecap="round"
             className={`calligraphy-path ${strokeClass(2)}`}
@@ -144,11 +149,11 @@ export function DeQLogo({
           <path
             d="M 98 38 C 114 34, 132 34, 145 36 C 128 52, 110 64, 98 76 C 114 78, 134 78, 154 71"
             pathLength={100}
-            stroke="url(#az-grad-main)"
+            stroke={`url(#${gradMainId})`}
             strokeWidth="6.8"
             strokeLinecap="round"
             strokeLinejoin="round"
-            filter="url(#az-glow)"
+            filter={`url(#${glowId})`}
             className={`calligraphy-path ${strokeClass(3)}`}
           />
 
@@ -156,7 +161,7 @@ export function DeQLogo({
           <path
             d="M 22 88 C 65 96, 122 93, 168 78 C 155 83, 132 86, 112 84"
             pathLength={100}
-            stroke="url(#az-grad-accent)"
+            stroke={`url(#${gradAccentId})`}
             strokeWidth="3.6"
             strokeLinecap="round"
             className={`calligraphy-path ${strokeClass(5)}`}

@@ -208,7 +208,15 @@ export function SkillHubGrid({ onSelectSkill, onOpenCommandPalette }: SkillHubGr
           return (
             <SpotlightCard
               key={skill.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectSkill(skill.id)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectSkill(skill.id);
+                }
+              }}
               style={{ animationDelay: `${idx * 55}ms` }}
               className={`spell-reveal spell-spring group p-5 sm:p-6 rounded-2xl sm:rounded-3xl border cursor-pointer flex flex-col justify-between bg-white dark:bg-[#151824] ${
                 skill.unlocked

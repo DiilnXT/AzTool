@@ -56,6 +56,7 @@ export function ExamStandardizer({
   const [activeTabMode, setActiveTabMode] = useState<'upload' | 'text'>('upload');
   const [rawTextInput, setRawTextInput] = useState('');
   const [showAnswerSheetPreview, setShowAnswerSheetPreview] = useState(true);
+  const [onlyUnanswered, setOnlyUnanswered] = useState(false);
   const [customTemplateName, setCustomTemplateName] = useState<string>('MAU_DE_THI_tracnghiem.docx (Chuẩn Gốc 100%)');
   const [hasConsumedForCurrentFile, setHasConsumedForCurrentFile] = useState(false);
 
@@ -172,6 +173,8 @@ export function ExamStandardizer({
       confetti({ particleCount: 30, spread: 40 });
     } catch (err: any) {
       toast.error('Lỗi nạp template', err.message);
+    } finally {
+      e.target.value = '';
     }
   };
 
@@ -187,8 +190,9 @@ export function ExamStandardizer({
     }
 
     setHasConsumedForCurrentFile(false);
-    setQuestions(SAMPLE_QUESTIONS);
-    setExamMetadata(SAMPLE_METADATA);
+    setQuestions(SAMPLE_QUESTIONS.map(q => ({ ...q, options: { ...q.options } })));
+    setExamMetadata({ ...SAMPLE_METADATA, sourceFileName: undefined });
+    setOnlyUnanswered(false);
     setUploadMessage('Đã tải đề thi mẫu chuẩn 10 câu AzTool!');
     toast.info('Đã nạp đề mẫu 10 câu', 'Sẵn sàng xuất file Word hoặc trộn đề.');
     confetti({ particleCount: 35, spread: 45 });
@@ -226,7 +230,8 @@ export function ExamStandardizer({
       }
       setHasConsumedForCurrentFile(true);
       setQuestions(parsed.questions);
-      setExamMetadata(prev => ({ ...prev, ...parsed.metadata }));
+      setExamMetadata(prev => ({ ...prev, ...parsed.metadata, sourceFileName: undefined }));
+      setOnlyUnanswered(false);
       setUploadMessage(`Đã chuyển đổi thành công ${parsed.questions.length} câu hỏi!`);
       setActiveTabMode('upload');
       toast.success(`Đã bóc tách ${parsed.questions.length} câu hỏi! (-1 lượt hôm nay)`);
@@ -315,15 +320,21 @@ export function ExamStandardizer({
   };
 
   const handleQuestionChange = (index: number, field: string, value: string) => {
-    const updated = [...questions];
-    if (field === 'text') {
-      updated[index].text = value;
-    } else if (['A', 'B', 'C', 'D'].includes(field)) {
-      updated[index].options[field as 'A' | 'B' | 'C' | 'D'] = value;
-    } else if (field === 'correctAnswer') {
-      updated[index].correctAnswer = value as any;
-    }
-    setQuestions(updated);
+    setQuestions(prev =>
+      prev.map((q, i) => {
+        if (i !== index) return q;
+        if (field === 'text') {
+          return { ...q, text: value };
+        }
+        if (field === 'A' || field === 'B' || field === 'C' || field === 'D') {
+          return { ...q, options: { ...q.options, [field]: value } };
+        }
+        if (field === 'correctAnswer') {
+          return { ...q, correctAnswer: value as Question['correctAnswer'] };
+        }
+        return q;
+      })
+    );
   };
 
   const handleDeleteQuestion = (index: number) => {
@@ -405,7 +416,7 @@ export function ExamStandardizer({
         <div className="canva-card-interactive p-5 sm:p-6 border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-500/5 via-transparent to-transparent flex flex-col justify-between gap-4 shadow-sm hover:shadow-lg">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
                 BẢN GIẢNG VIÊN / ĐÁP ÁN
               </span>
               <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
@@ -445,7 +456,7 @@ export function ExamStandardizer({
         <div className="canva-card-interactive p-5 sm:p-6 border-2 border-purple-500/30 bg-gradient-to-br from-purple-500/5 via-transparent to-transparent flex flex-col justify-between gap-4 shadow-sm hover:shadow-lg">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-[#7d2ae8] dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-[#7d2ae8] dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60">
                 BẢN IN CHO SINH VIÊN
               </span>
               <span className="text-xs font-bold text-purple-600 dark:text-purple-400">
@@ -640,8 +651,8 @@ export function ExamStandardizer({
               </label>
 
               {uploadMessage && (
-                <div className="mt-3 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 dark:text-emerald-300 text-xs font-medium flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                <div className="mt-3 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs font-medium flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   <span>{uploadMessage}</span>
                 </div>
               )}
@@ -668,9 +679,9 @@ export function ExamStandardizer({
         </div>
       </div>
 
-      {/* Sticky Action Bar */}
-      <div className="sticky top-20 z-30 max-w-4xl mx-auto">
-        <div className="bg-white/95 dark:bg-[#181920]/95 backdrop-blur-md rounded-2xl p-3 px-5 shadow-lg flex flex-wrap items-center justify-between gap-2 border border-neutral-200 dark:border-neutral-800">
+      {/* Sticky Action Bar (Positioned cleanly below Sticky Tool Switcher Bar) */}
+      <div className="sticky top-[110px] sm:top-[116px] z-20 max-w-4xl mx-auto">
+        <div className="bg-white/95 dark:bg-[#181920]/95 backdrop-blur-md rounded-2xl p-3 px-4 sm:px-5 shadow-lg flex flex-wrap items-center justify-between gap-2 border border-neutral-200 dark:border-neutral-800">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#00c4cc] animate-pulse" />
             <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200">
@@ -719,10 +730,30 @@ export function ExamStandardizer({
 
       {/* Questions List */}
       <div className="max-w-4xl mx-auto space-y-4">
-        <div className="flex items-center justify-between px-2">
-          <h3 className="text-sm font-bold tracking-tight text-neutral-800 dark:text-neutral-200">
-            Danh Sách Câu Hỏi &amp; Chỉnh Sửa Nhanh ({questions.length} câu)
-          </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 sm:px-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-bold tracking-tight text-neutral-800 dark:text-neutral-200">
+              Danh Sách Câu Hỏi &amp; Chỉnh Sửa Nhanh ({questions.length} câu)
+            </h3>
+            {questions.length > answeredCount && (
+              <button
+                type="button"
+                onClick={() => setOnlyUnanswered(prev => !prev)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+                  onlyUnanswered
+                    ? 'bg-amber-500 text-white shadow-xs'
+                    : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 hover:bg-amber-100'
+                }`}
+              >
+                <AlertTriangle className="w-3 h-3" />
+                <span>
+                  {onlyUnanswered
+                    ? 'Đang lọc câu thiếu đáp án'
+                    : `Lọc ${questions.length - answeredCount} câu thiếu đáp án`}
+                </span>
+              </button>
+            )}
+          </div>
           <button
             onClick={handleAddQuestion}
             className="canva-btn-secondary flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold canva-tap"
@@ -742,6 +773,7 @@ export function ExamStandardizer({
         ) : (
           <div className="space-y-3">
             {questions.map((q, idx) => {
+              if (onlyUnanswered && q.correctAnswer) return null;
               const optionsKey: ('A' | 'B' | 'C' | 'D')[] = ['A', 'B', 'C', 'D'];
               return (
                 <div

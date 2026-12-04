@@ -263,6 +263,18 @@ export function AdminDashboard() {
     });
   }, [allUsers, permissionsMap, snapshots]);
 
+  // Filter questions inside preview modal (placed BEFORE early return to obey React Rules of Hooks)
+  const filteredPreviewQuestions = useMemo(() => {
+    if (!previewItem) return [];
+    if (!previewSearch.trim()) return previewItem.questionsPreview;
+    const q = previewSearch.toLowerCase();
+    return previewItem.questionsPreview.filter(
+      item =>
+        item.text.toLowerCase().includes(q) ||
+        Object.values(item.options).some(v => (v || '').toLowerCase().includes(q))
+    );
+  }, [previewItem, previewSearch]);
+
   if (!isSuperAdmin) {
     return (
       <div className="canva-card rounded-3xl p-8 text-center max-w-lg mx-auto">
@@ -761,18 +773,6 @@ export function AdminDashboard() {
     return u.displayName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
   });
 
-  // Filter questions inside preview modal
-  const filteredPreviewQuestions = useMemo(() => {
-    if (!previewItem) return [];
-    if (!previewSearch.trim()) return previewItem.questionsPreview;
-    const q = previewSearch.toLowerCase();
-    return previewItem.questionsPreview.filter(
-      item =>
-        item.text.toLowerCase().includes(q) ||
-        Object.values(item.options).some(v => (v || '').toLowerCase().includes(q))
-    );
-  }, [previewItem, previewSearch]);
-
   // Config save
   const handleSaveConfig = () => {
     updateSystemConfig({
@@ -902,7 +902,7 @@ export function AdminDashboard() {
               <div className="text-xs sm:text-sm font-black text-neutral-900 dark:text-white flex items-center gap-1.5">
                 <span>2. Kho Đề Thi Đã Lưu</span>
                 {unviewedCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-500 text-white">
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-rose-500 text-white">
                     +{unviewedCount} mới
                   </span>
                 )}

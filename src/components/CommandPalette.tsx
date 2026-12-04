@@ -57,11 +57,13 @@ export function CommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    const timer = setTimeout(() => {
       setQuery('');
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 40);
-    }
+      inputRef.current?.focus();
+    }, 30);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
   const commands: CommandItem[] = [
@@ -206,9 +208,7 @@ export function CommandPalette({
       )
     : commands;
 
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
+  const safeSelectedIndex = filtered.length > 0 ? Math.min(selectedIndex, filtered.length - 1) : 0;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -222,15 +222,15 @@ export function CommandPalette({
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setSelectedIndex(prev => (filtered.length ? (prev - 1 + filtered.length) % filtered.length : 0));
-      } else if (e.key === 'Enter' && filtered[selectedIndex]) {
+      } else if (e.key === 'Enter' && filtered[safeSelectedIndex]) {
         e.preventDefault();
-        filtered[selectedIndex].action();
+        filtered[safeSelectedIndex].action();
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, filtered, selectedIndex, onClose]);
+  }, [isOpen, filtered, safeSelectedIndex, onClose]);
 
   if (!isOpen) return null;
 
@@ -253,7 +253,10 @@ export function CommandPalette({
             ref={inputRef}
             type="text"
             value={query}
-            onChange={e => setQuery(e.target.value)}
+            onChange={e => {
+              setQuery(e.target.value);
+              setSelectedIndex(0);
+            }}
             placeholder="Tìm nhanh công cụ (VD: Trộn đề, Chuẩn hóa, PDF, Đề án...)"
             className="flex-1 bg-transparent text-sm text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none"
           />
@@ -276,7 +279,7 @@ export function CommandPalette({
           ) : (
             filtered.map((item, idx) => {
               const Icon = item.icon;
-              const isSelected = idx === selectedIndex;
+              const isSelected = idx === safeSelectedIndex;
               return (
                 <button
                   key={item.id}

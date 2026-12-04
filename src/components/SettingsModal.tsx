@@ -44,41 +44,51 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   } = useAuth();
   const toast = useToast();
 
-  const [displayNameInput, setDisplayNameInput] = useState('');
-  const [apiKeyInput, setApiKeyInput] = useState('');
-  const [modelIdInput, setModelIdInput] = useState(DEFAULT_MODEL_ID);
+  const [displayNameInput, setDisplayNameInput] = useState(user?.displayName || '');
+  const [apiKeyInput, setApiKeyInput] = useState(
+    user?.customApiKey || systemConfig.defaultGeminiApiKey || ''
+  );
+  const [modelIdInput, setModelIdInput] = useState(
+    user?.customModelId || systemConfig.defaultGeminiModel || DEFAULT_MODEL_ID
+  );
   const [testingStatus, setTestingStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
   const [testMessage, setTestMessage] = useState('');
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
-    if (user?.displayName) {
-      setDisplayNameInput(user.displayName);
-    } else {
-      setDisplayNameInput('');
-    }
+    if (!isOpen) return;
+    const raf = requestAnimationFrame(() => {
+      setDisplayNameInput(user?.displayName || '');
+      if (user?.customApiKey) {
+        setApiKeyInput(user.customApiKey);
+      } else if (systemConfig.defaultGeminiApiKey) {
+        setApiKeyInput(systemConfig.defaultGeminiApiKey);
+      } else if (typeof window !== 'undefined') {
+        const savedLocal = localStorage.getItem('deq_gemini_keys');
+        if (savedLocal) setApiKeyInput(savedLocal);
+      }
 
-    if (user?.customApiKey) {
-      setApiKeyInput(user.customApiKey);
-    } else if (systemConfig.defaultGeminiApiKey) {
-      setApiKeyInput(systemConfig.defaultGeminiApiKey);
-    } else if (typeof window !== 'undefined') {
-      const savedLocal = localStorage.getItem('deq_gemini_keys');
-      if (savedLocal) setApiKeyInput(savedLocal);
-    }
-
-    if (user?.customModelId) {
-      setModelIdInput(user.customModelId);
-    } else if (systemConfig.defaultGeminiModel) {
-      setModelIdInput(systemConfig.defaultGeminiModel);
-    }
+      if (user?.customModelId) {
+        setModelIdInput(user.customModelId);
+      } else if (systemConfig.defaultGeminiModel) {
+        setModelIdInput(systemConfig.defaultGeminiModel);
+      }
+    });
+    return () => cancelAnimationFrame(raf);
   }, [user, systemConfig, isSuperAdmin, isOpen]);
 
-  if (!isOpen || !mounted) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const detectedKeys = getAvailableKeys(apiKeyInput);
 
@@ -135,14 +145,18 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       );
       setTestingStatus('success');
       setTestMessage(`Thành công! Phản hồi: "${response.trim()}"`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setTestingStatus('error');
-      setTestMessage(`Thất bại: ${err.message}`);
+      const msg = err instanceof Error ? err.message : String(err);
+      setTestMessage(`Thất bại: ${msg}`);
     }
   };
 
   return createPortal(
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Tùy Chỉnh Tài Khoản và Giao Diện"
       onClick={onClose}
       className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm modal-backdrop-enter"
     >
@@ -160,14 +174,16 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <h3 className="text-sm sm:text-base font-black tracking-tight text-neutral-900 dark:text-neutral-100">
                 Tùy Chỉnh Tài Khoản &amp; Giao Diện
               </h3>
-              <p className="text-[11px] text-neutral-500">
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                 Cá nhân hóa hiển thị và chế độ màu sắc Sáng / Tối
               </p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Đóng tùy chỉnh"
             onClick={onClose}
-            className="w-8 h-8 rounded-xl flex items-center justify-center text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition canva-tap"
+            className="w-8 h-8 rounded-xl flex items-center justify-center text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition canva-tap cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
