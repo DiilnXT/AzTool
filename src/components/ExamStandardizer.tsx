@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { parseDocxFile, parsePlainTextExam } from '@/lib/docx-parser';
 import {
   generateStandardDocx,
@@ -95,6 +96,23 @@ export function ExamStandardizer({
     });
     return unsub;
   }, []);
+
+  useEffect(() => {
+    if (!isTemplateModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsTemplateModalOpen(false);
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isTemplateModalOpen]);
 
   const processDocxFile = async (file: File) => {
     if (isDailyLimitReached) {
@@ -1124,15 +1142,17 @@ export function ExamStandardizer({
         )}
       </div>
 
-      {/* MODAL: ĐỔI FILE MẪU FORMAT (.DOCX) -> TẢI LÊN -> XÁC NHẬN */}
-      {isTemplateModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Đổi File Mẫu Format Đề Thi"
-          onClick={() => setIsTemplateModalOpen(false)}
-          className="fixed inset-0 z-[130] flex items-center justify-center p-3.5 sm:p-4 bg-black/65 backdrop-blur-sm modal-backdrop-enter"
-        >
+      {/* MODAL: ĐỔI FILE MẪU FORMAT (.DOCX) -> TẢI LÊN -> XÁC NHẬN (Portal to document.body so it stays centered in viewport regardless of scroll or parent stacking context!) */}
+      {isTemplateModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Đổi File Mẫu Format Đề Thi"
+            onClick={() => setIsTemplateModalOpen(false)}
+            className="fixed inset-0 z-[160] flex items-center justify-center p-3.5 sm:p-4 bg-black/65 backdrop-blur-sm modal-backdrop-enter"
+          >
           <div
             onClick={e => e.stopPropagation()}
             className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#141724] border-2 border-purple-300/70 dark:border-purple-800/70 shadow-2xl p-6 sm:p-7 space-y-5 modal-card-enter"
@@ -1289,7 +1309,8 @@ export function ExamStandardizer({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
