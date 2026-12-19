@@ -1,9 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Question, ExamMetadata, MixedExam } from '@/types/exam';
 import { generateMixedExams, createMixedExamsZip } from '@/lib/exam-mixer';
-import { generateStandardDocx, generateCombinedMixedDocx } from '@/lib/docx-generator';
+import {
+  generateStandardDocx,
+  generateCombinedMixedDocx,
+  getActiveTemplateInfo,
+  hydrateSavedCustomTemplate,
+  subscribeTemplateChange,
+} from '@/lib/docx-generator';
 import { useAuth } from '@/lib/auth-context';
 import { captureWorkspaceSnapshot } from '@/lib/workspace-sync';
 import { useToast } from '@/components/ToastProvider';
@@ -43,6 +49,12 @@ export function ExamMixer({ examMetadata, questions, onGoToAiAudit }: ExamMixerP
   const [activeCodeTab, setActiveCodeTab] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [isZipping, setIsZipping] = useState(false);
+  const [activeTemplate, setActiveTemplate] = useState(() => getActiveTemplateInfo());
+
+  useEffect(() => {
+    void hydrateSavedCustomTemplate().then(info => setActiveTemplate(info));
+    return subscribeTemplateChange(info => setActiveTemplate(info));
+  }, []);
 
   const handleMixExams = () => {
     if (questions.length === 0) {
@@ -204,7 +216,11 @@ export function ExamMixer({ examMetadata, questions, onGoToAiAudit }: ExamMixerP
       <div className="text-center space-y-3 pt-2 sm:pt-4">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-100 text-[#7d2ae8] dark:bg-purple-950/60 dark:text-purple-300 text-xs font-bold shadow-xs">
           <Shuffle className="w-3.5 h-3.5" />
-          <span>Thuật Toán Hoán Vị Cân Bằng 25% A-B-C-D</span>
+          <span>
+            {activeTemplate.isCustom
+              ? `Đang Trộn Theo Format Mới: ${activeTemplate.fileName}`
+              : 'Thuật Toán Hoán Vị Cân Bằng 25% A-B-C-D'}
+          </span>
         </div>
 
         <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-neutral-900 dark:text-neutral-100">
